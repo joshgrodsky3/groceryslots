@@ -1,5 +1,6 @@
 "use client";
 
+import { IngredientIcon } from "@/components/ingredient-icon";
 import type { Ingredient, PriceBand } from "@/lib/spin/types";
 
 const PRICE_LABEL: Record<PriceBand, string> = {
@@ -26,9 +27,13 @@ export function IngredientCard({
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-center sm:gap-1.5">
-      <span aria-hidden="true" className="text-4xl leading-none sm:text-6xl">
-        {ingredient.emoji ?? "🛒"}
-      </span>
+      <IngredientIcon
+        className={{
+          emoji: "text-4xl sm:text-6xl",
+          sprite: "size-12 sm:size-16",
+        }}
+        ingredient={ingredient}
+      />
       <p
         data-testid={nameTestId}
         className="min-h-10 w-full break-words text-balance text-center text-sm font-semibold leading-tight text-zinc-950 sm:min-h-13 sm:text-xl dark:text-zinc-50"

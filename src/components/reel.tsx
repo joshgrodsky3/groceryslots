@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { IngredientCard } from "@/components/ingredient-card";
+import { IngredientIcon } from "@/components/ingredient-icon";
 import {
   BUTTON_NAMES,
   REEL_LABELS,
@@ -240,9 +241,13 @@ function ScrollingStrip({
           className="flex w-full items-center justify-center gap-3 px-2 sm:px-4"
           style={{ height: ROW_PX }}
         >
-          <span className="text-4xl leading-none sm:text-3xl">
-            {row.emoji ?? "🛒"}
-          </span>
+          <IngredientIcon
+            className={{
+              emoji: "text-4xl sm:text-3xl",
+              sprite: "size-12 sm:size-9",
+            }}
+            ingredient={row}
+          />
           <span className="hidden min-w-0 truncate text-base font-medium text-zinc-800 sm:block dark:text-zinc-200">
             {row.name}
           </span>
