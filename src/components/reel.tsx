@@ -20,7 +20,7 @@ import {
 } from "@/lib/spin/types";
 
 /** One ingredient row in the scrolling strip, and the height of the reel window. */
-const ROW_PX = 92;
+const ROW_PX = 88;
 /** How far the strip overshoots its resting place before settling back. */
 const OVERSHOOT_PX = 14;
 /** Reduced motion: short fade before the result is shown. */

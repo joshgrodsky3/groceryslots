@@ -43,6 +43,11 @@ export function CookOff({
     creativity: 5,
     ingredient_use: 5,
   });
+  const [rated, setRated] = useState<ReadonlySet<string>>(new Set());
+  const rate = (key: keyof Scores, value: number) => {
+    setScores((old) => ({ ...old, [key]: value }));
+    setRated((old) => new Set(old).add(key));
+  };
   const [armed, setArmed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -100,40 +105,45 @@ export function CookOff({
 
   if (!started) {
     return (
-      // Pinned like the vote buttons, so starting never needs a scroll.
-      <div className="sticky bottom-0 z-10 flex w-full max-w-md flex-col items-center gap-2 bg-cobalt px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <p className="text-center text-base">{summary}</p>
-        <fieldset className="flex w-full gap-2">
-          <legend className="sr-only">Cooking time</legend>
-          {TIMER_CHOICES.map((choice) => (
-            <button
-              key={choice}
-              type="button"
-              aria-pressed={minutes === choice}
-              onClick={() => setMinutes(choice)}
-              className={`min-h-11 flex-1 rounded-xl border-2 text-base font-semibold ${
-                minutes === choice
-                  ? "border-enamel bg-enamel text-navy"
-                  : "border-mist/60"
-              }`}
-            >
-              {choice} min
-            </button>
-          ))}
-        </fieldset>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            run(() => startTimer(minutes), "The timer didn't start. Try again.")
-          }
-          className={`${BUTTER} w-full`}
-        >
-          Start cooking
-        </button>
-        {error}
+      <>
+        {/* Pinned like the vote buttons, so starting never needs a scroll. */}
+        <div className="sticky bottom-0 z-10 flex w-full max-w-md flex-col items-center gap-2 bg-cobalt px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <p className="text-center text-sm">{summary}</p>
+          <fieldset className="flex w-full gap-2">
+            <legend className="sr-only">Cooking time</legend>
+            {TIMER_CHOICES.map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                aria-pressed={minutes === choice}
+                onClick={() => setMinutes(choice)}
+                className={`min-h-11 flex-1 rounded-xl border-2 text-base font-semibold ${
+                  minutes === choice
+                    ? "border-enamel bg-enamel text-navy"
+                    : "border-mist/60"
+                }`}
+              >
+                {choice} min
+              </button>
+            ))}
+          </fieldset>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              run(
+                () => startTimer(minutes),
+                "The timer didn't start. Try again.",
+              )
+            }
+            className={`${BUTTER} w-full`}
+          >
+            Start cooking
+          </button>
+          {error}
+        </div>
         {skip}
-      </div>
+      </>
     );
   }
 
@@ -168,23 +178,32 @@ export function CookOff({
                 <label key={c.key} className="flex w-full flex-col text-base">
                   <span className="flex justify-between">
                     {c.label}
-                    <span className="text-xl font-bold">{scores[c.key]}</span>
+                    <span className="text-xl font-bold">
+                      {rated.has(c.key) ? scores[c.key] : "?"}
+                    </span>
                   </span>
                   <input
                     type="range"
                     min={1}
                     max={10}
                     value={scores[c.key]}
-                    onChange={(e) =>
-                      setScores({ ...scores, [c.key]: Number(e.target.value) })
+                    onChange={(e) => rate(c.key, Number(e.target.value))}
+                    // A tap that leaves the thumb at 5 is still a choice.
+                    onPointerUp={(e) =>
+                      rate(c.key, Number(e.currentTarget.value))
                     }
                     className="h-11 w-full accent-cobalt"
                   />
                 </label>
               ))}
+              {rated.size < CRITERIA.length ? (
+                <p className="text-center text-sm text-slate">
+                  Set all three to send your score.
+                </p>
+              ) : null}
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || rated.size < CRITERIA.length}
                 onClick={() =>
                   run(
                     () => score(theirs.id, scores),

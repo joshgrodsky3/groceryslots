@@ -83,7 +83,7 @@ export function RoundVote({
               aria-pressed={mine === choice}
               disabled={!!mine && !(stuck && choice === "reroll")}
               onClick={() => onVote(choice)}
-              className={`${mine === choice ? BUTTER : ENAMEL} flex-1`}
+              className={`${mine === choice ? `${BUTTER} disabled:opacity-100` : ENAMEL} flex-1`}
             >
               {LABEL[choice]}
             </button>
