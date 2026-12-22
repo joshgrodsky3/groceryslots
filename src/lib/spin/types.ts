@@ -66,6 +66,8 @@ export type ReelProps = {
   /** How long this reel scrolls before it settles, in ms (staggered per reel). */
   spinMs: number;
   locked: boolean;
+  /** Who locked it, in a shared kitchen. */
+  lockedBy?: string | null;
   /** Show the lock toggle (after the first landing, while re-spins remain). */
   canLock: boolean;
   onToggleLock: () => void;

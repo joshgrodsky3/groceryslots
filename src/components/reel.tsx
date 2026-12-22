@@ -46,6 +46,7 @@ export function Reel({
   spinning,
   spinMs,
   locked,
+  lockedBy,
   canLock,
   onToggleLock,
   onLanded,
@@ -169,6 +170,12 @@ export function Reel({
           />
         ) : null}
       </div>
+
+      {locked && lockedBy ? (
+        <p className="-my-1 truncate text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+          🔒 by {lockedBy}
+        </p>
+      ) : null}
 
       <div className="flex h-11 w-full items-center justify-center sm:h-9">
         {canLock ? (

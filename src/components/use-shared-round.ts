@@ -1,6 +1,9 @@
 "use client";
 
 import { type Dispatch, useCallback, useEffect, useRef, useState } from "react";
+import type { KitchenView } from "@/components/kitchen-bar";
+import { describeMove, type Move, parseMove } from "@/lib/kitchen/activity";
+import { parseAvatar } from "@/lib/kitchen/avatar";
 import type { GameAction } from "@/lib/spin/game";
 import { pickReels } from "@/lib/spin/pick";
 import {
@@ -25,7 +28,20 @@ export function useSharedRound(
   /** True while reels are scrolling; updates wait until they stop. */
   busy: boolean,
 ) {
-  const [shared, setShared] = useState(false);
+  const [kitchen, setKitchen] = useState<Omit<
+    KitchenView,
+    "partnerHere"
+  > | null>(null);
+  const [here, setHere] = useState<string[]>([]);
+  const [activity, setActivity] = useState("");
+  /** Who locked each reel, when we've been told. */
+  const [lockedBy, setLockedBy] = useState<(string | null)[]>([
+    null,
+    null,
+    null,
+  ]);
+  const partnerName = useRef("Your partner");
+  const send = useRef<(move: Move) => void>(() => {});
   const pool = useRef<Ingredient[] | null>(null);
   const shown = useRef<Round | null>(null);
   const busyRef = useRef(busy);
@@ -75,6 +91,52 @@ export function useSharedRound(
     const supabase = createClient();
     let stopped = false;
     let timer = 0;
+    let joined: { id: string; leave: () => void } | null = null;
+
+    /** Live presence and "who did what". The round itself comes from polling. */
+    function listen(kitchenId: string, userId: string) {
+      if (joined?.id === kitchenId) return;
+      joined?.leave();
+      shown.current = null;
+      dispatch({ type: "new_round" });
+      setActivity("");
+      setHere([]);
+      const channel = supabase.channel(`kitchen:${kitchenId}`, {
+        config: { presence: { key: userId } },
+      });
+      channel
+        .on("presence", { event: "sync" }, () =>
+          setHere(Object.keys(channel.presenceState())),
+        )
+        .on("broadcast", { event: "move" }, ({ payload }) => {
+          const move = parseMove(payload);
+          if (!move) return;
+          const who = partnerName.current;
+          setActivity(describeMove(who, move));
+          if (move.type === "lock") {
+            setLockedBy((old) =>
+              old.map((by, i) =>
+                i === move.index ? (move.locked ? who : null) : by,
+              ),
+            );
+          } else if (move.type !== "respin") {
+            setLockedBy([null, null, null]);
+          }
+          // Look right away rather than at the next tick.
+          window.clearTimeout(timer);
+          loop();
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") void channel.track({});
+        });
+      send.current = (move) => {
+        void channel.send({ type: "broadcast", event: "move", payload: move });
+      };
+      joined = {
+        id: kitchenId,
+        leave: () => void supabase.removeChannel(channel),
+      };
+    }
 
     async function check() {
       const started = version.current;
@@ -82,15 +144,48 @@ export function useSharedRound(
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) return;
+      const userId = session.user.id;
 
       const { data: membership } = await supabase
         .from("kitchen_members")
-        .select("kitchen_id")
-        .eq("user_id", session.user.id)
+        .select("kitchen_id, kitchens(name)")
+        .eq("user_id", userId)
         .order("joined_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (!membership) return;
+      if (!membership || stopped) return;
+      const kitchenId = membership.kitchen_id as string;
+
+      const { data: rows } = await supabase
+        .from("kitchen_members")
+        .select("user_id, profiles(display_name, avatar_url)")
+        .eq("kitchen_id", kitchenId);
+      if (!rows || stopped) return;
+      const cooks = (
+        rows as unknown as {
+          user_id: string;
+          profiles: {
+            display_name: string | null;
+            avatar_url: string | null;
+          } | null;
+        }[]
+      ).map((row) => ({
+        id: row.user_id,
+        name: row.profiles?.display_name ?? "Cook",
+        avatar: parseAvatar(row.profiles?.avatar_url),
+      }));
+      const you = cooks.find((cook) => cook.id === userId);
+      if (!you) return;
+      const partner = cooks.find((cook) => cook.id !== userId) ?? null;
+      partnerName.current = partner?.name ?? "Your partner";
+      listen(kitchenId, userId);
+      setKitchen({
+        name:
+          (membership.kitchens as unknown as { name: string } | null)?.name ??
+          "",
+        you,
+        partner,
+      });
 
       if (!pool.current) {
         const { data } = await supabase
@@ -103,28 +198,48 @@ export function useSharedRound(
       const { data, error } = await supabase
         .from("rounds")
         .select(ROUND_COLUMNS)
-        .eq("kitchen_id", membership.kitchen_id)
+        .eq("kitchen_id", kitchenId)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (error || stopped) return;
-      setShared(true);
       const stale = started !== version.current || moving.current;
       if (!stale && !busyRef.current) show(activeRound(data as Round | null));
     }
 
+    let running = false;
     async function loop() {
+      if (running) return;
+      running = true;
       if (document.visibilityState === "visible") {
         await check().catch(() => {});
       }
+      running = false;
+      window.clearTimeout(timer);
       if (!stopped) timer = window.setTimeout(loop, POLL_MS);
     }
     loop();
     return () => {
       stopped = true;
       window.clearTimeout(timer);
+      joined?.leave();
     };
-  }, [show]);
+  }, [show, dispatch]);
+
+  /** Records your own move and tells the partner. */
+  const announce = useCallback((move: Move) => {
+    setActivity(describeMove("You", move));
+    if (move.type === "lock") {
+      setLockedBy((old) =>
+        old.map((by, i) =>
+          i === move.index ? (move.locked ? "you" : null) : by,
+        ),
+      );
+    } else if (move.type !== "respin") {
+      setLockedBy([null, null, null]);
+    }
+    send.current(move);
+  }, []);
 
   /** Runs a change on the server and shows the result. Returns an error message. */
   const move = useCallback(
@@ -146,5 +261,15 @@ export function useSharedRound(
     [show],
   );
 
-  return { shared, move };
+  return {
+    shared: kitchen !== null,
+    kitchen: kitchen && {
+      ...kitchen,
+      partnerHere: !!kitchen.partner && here.includes(kitchen.partner.id),
+    },
+    activity,
+    lockedBy,
+    announce,
+    move,
+  };
 }

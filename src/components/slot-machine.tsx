@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { endRound, lockReel, spinRound } from "@/app/actions/round";
 import { spin } from "@/app/actions/spin";
+import { KitchenBar } from "@/components/kitchen-bar";
 import { Reel } from "@/components/reel";
 import { useSharedRound } from "@/components/use-shared-round";
 import { createFeedback } from "@/lib/spin/feedback";
@@ -39,7 +40,8 @@ export function SlotMachine() {
   // Synchronous guard so a double click cannot start two spins before React re-renders.
   const inFlight = useRef(false);
   const previousPhase = useRef(state.phase);
-  const { shared, move } = useSharedRound(dispatch, state.phase === "spinning");
+  const { shared, kitchen, activity, lockedBy, announce, move } =
+    useSharedRound(dispatch, state.phase === "spinning");
 
   useEffect(() => {
     setMuted(feedback.isMuted());
@@ -70,8 +72,10 @@ export function SlotMachine() {
     dispatch({ type: "spin_started" });
     try {
       if (shared) {
+        const kind = state.phase === "landed" ? "respin" : "pull";
         const error = await move(spinRound);
         if (error) dispatch({ type: "spin_failed", error });
+        else announce({ type: kind });
         return;
       }
       const response = await spin(request);
@@ -102,12 +106,17 @@ export function SlotMachine() {
     }
     const error = await move(endRound);
     if (error) dispatch({ type: "spin_failed", error });
+    else announce({ type: "new_round" });
   }
 
   function toggleLock(index: number) {
     dispatch({ type: "toggle_lock", index });
     // A failed save is corrected by the next check of the kitchen's round.
-    if (shared) void move(() => lockReel(index, !state.locked[index]));
+    if (!shared) return;
+    const locked = !state.locked[index];
+    void move(() => lockReel(index, locked)).then((error) => {
+      if (!error) announce({ type: "lock", index, locked });
+    });
   }
 
   function toggleMute() {
@@ -132,6 +141,8 @@ export function SlotMachine() {
 
   return (
     <div className="flex w-full max-w-3xl flex-col items-center gap-6">
+      {kitchen ? <KitchenBar activity={activity} kitchen={kitchen} /> : null}
+
       <div className="flex w-full flex-col gap-0">
         <div className="mb-2 flex w-full justify-end">
           <button
@@ -158,6 +169,7 @@ export function SlotMachine() {
                 }
                 spinMs={SPIN_MS[index]}
                 locked={state.locked[index]}
+                lockedBy={shared ? lockedBy[index] : null}
                 canLock={canRespin}
                 onToggleLock={() => toggleLock(index)}
                 onLanded={() => handleLanded(index)}
@@ -165,13 +177,12 @@ export function SlotMachine() {
             </li>
           ))}
         </ul>
+        {shared ? (
+          <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+            One set of reels: you both cook these three.
+          </p>
+        ) : null}
       </div>
-
-      {shared ? (
-        <p className="-mb-3 text-xs font-medium uppercase tracking-widest text-amber-600 dark:text-amber-400">
-          Shared kitchen spins
-        </p>
-      ) : null}
 
       {/* Fixed-height rows so the primary button stays put across idle, spinning and landed. */}
       <div className="flex w-full flex-col items-center gap-3">
@@ -188,7 +199,7 @@ export function SlotMachine() {
           className="flex h-5 items-center text-sm text-zinc-500 dark:text-zinc-400"
         >
           {landed || state.respinsLeft < MAX_RESPINS
-            ? `${state.respinsLeft} ${state.respinsLeft === 1 ? "re-spin" : "re-spins"} left`
+            ? `${state.respinsLeft} ${state.respinsLeft === 1 ? "re-spin" : "re-spins"} left${shared ? " between you" : ""}`
             : ""}
         </p>
 
