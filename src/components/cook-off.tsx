@@ -3,16 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { DishPhoto } from "@/components/dish-photo";
 import { CameraIcon } from "@/components/icons";
-import { IngredientIcon } from "@/components/ingredient-icon";
 import type { useDishes } from "@/components/use-dishes";
-import {
-  CRITERIA,
-  type Scores,
-  TIMER_CHOICES,
-  timeLeft,
-} from "@/lib/kitchen/cookoff";
+import { CRITERIA, type Scores, TIMER_CHOICES } from "@/lib/kitchen/cookoff";
 import type { Round } from "@/lib/spin/round";
-import type { Ingredient } from "@/lib/spin/types";
 import { BUTTER, ENAMEL, TEXT_LINK } from "@/lib/ui";
 
 /** From a kept spin to the scores: timer, a photo each, then rate each other. */
@@ -23,7 +16,6 @@ export function CookOff({
   cookOff,
   summary,
   onNewRound,
-  ingredients,
 }: {
   round: Round;
   me: string;
@@ -32,7 +24,6 @@ export function CookOff({
   /** How the spin was settled, shown before cooking starts. */
   summary: string;
   onNewRound: () => void;
-  ingredients: Ingredient[];
 }) {
   const { dishes, scored, addPhoto, score, startTimer } = cookOff;
   const [minutes, setMinutes] = useState<number>(60);
@@ -49,12 +40,7 @@ export function CookOff({
     setRated((old) => new Set(old).add(key));
   };
   const [armed, setArmed] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, []);
   useEffect(() => {
     if (!armed) return;
     const timer = window.setTimeout(() => setArmed(false), 4000);
@@ -71,7 +57,6 @@ export function CookOff({
   useEffect(() => {
     if (step) panel.current?.scrollIntoView({ block: "nearest" });
   }, [step]);
-  const cookWith = ingredients.map((i) => i.name);
 
   async function run(action: () => Promise<boolean>, message: string) {
     setBusy(true);
@@ -80,10 +65,6 @@ export function CookOff({
     if (!ok) setFailed(message);
     setBusy(false);
   }
-
-  const left = round.started_at
-    ? timeLeft(round.started_at, round.timer_minutes, now)
-    : null;
 
   const skip = (
     <button
@@ -154,10 +135,6 @@ export function CookOff({
     >
       {judging ? (
         <h2 className="text-4xl font-bold text-butter">Time to judge</h2>
-      ) : round.started_at ? (
-        <p className="text-8xl font-bold text-butter" role="timer">
-          {left ?? <span className="text-5xl">Time's up!</span>}
-        </p>
       ) : null}
 
       {judging ? (
@@ -169,7 +146,7 @@ export function CookOff({
           ) : null}
           {scored ? (
             <p className="text-center text-base">
-              Score sent. Waiting for {partner.name} to score yours.
+              Waiting for {partner.name}'s score
             </p>
           ) : theirs ? (
             <div className="on-enamel flex w-full flex-col gap-2 rounded-3xl bg-enamel p-4 text-navy">
@@ -196,11 +173,6 @@ export function CookOff({
                   />
                 </label>
               ))}
-              {rated.size < CRITERIA.length ? (
-                <p className="text-center text-sm text-slate">
-                  Set all three to send your score.
-                </p>
-              ) : null}
               <button
                 type="button"
                 disabled={busy || rated.size < CRITERIA.length}
@@ -220,35 +192,17 @@ export function CookOff({
       ) : (
         <>
           {mine ? (
-            <div className="w-64">
+            <div className="w-28">
               <DishPhoto dish={mine} name="you" />
             </div>
-          ) : (
-            // The plate waiting to be filled.
-            <ul
-              aria-hidden="true"
-              className="flex size-64 flex-wrap content-center items-center justify-center gap-2 rounded-full border-8 border-navy bg-enamel p-6"
-            >
-              {ingredients.map((ingredient) => (
-                <li key={ingredient.id}>
-                  <IngredientIcon
-                    className={{ emoji: "text-6xl", sprite: "size-20" }}
-                    ingredient={ingredient}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="text-center text-lg font-bold">
-            Cook with: {cookWith.slice(0, -1).join(", ")} and {cookWith.at(-1)}
-          </p>
-          <p className="text-center text-sm text-mist">
-            {mine
-              ? `Your photo is in. Waiting for ${partner.name}.`
-              : theirs
-                ? `${partner.name}'s photo is in. Add yours when you're plated.`
-                : "Add a photo of your dish when you're plated."}
-          </p>
+          ) : null}
+          {mine || theirs ? (
+            <p className="text-center text-base">
+              {mine
+                ? `Waiting for ${partner.name}`
+                : `${partner.name}'s photo is in`}
+            </p>
+          ) : null}
           <label
             className={`${mine ? ENAMEL : BUTTER} w-full cursor-pointer gap-2 focus-within:outline-3`}
           >

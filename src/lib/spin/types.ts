@@ -70,6 +70,8 @@ export type ReelProps = {
   lockedBy?: string | null;
   /** Show the lock toggle (after the first landing, while re-spins remain). */
   canLock: boolean;
+  /** Shorter, without lock marks: the cooking screen. */
+  compact?: boolean;
   onToggleLock: () => void;
   /** Called once each time the reel finishes settling on `result`. */
   onLanded: () => void;

@@ -11,12 +11,13 @@ import {
   useRef,
 } from "react";
 import { CloseIcon } from "@/components/icons";
+import { SoundToggle } from "@/components/sound-toggle";
 
 /** Lets the panel body know whether it is on screen. */
 export const SheetOpenContext = createContext(false);
 
 const TRIGGER =
-  "inline-flex min-h-11 items-center rounded-full border-2 border-mist/60 px-6 text-base font-semibold";
+  "inline-flex min-h-11 items-center rounded-full border-2 border-mist/60 px-6 text-base font-semibold group-has-[[data-kitchen]]/main:hidden";
 
 function setOpen(open: boolean) {
   // Next keeps useSearchParams in sync with the native history API.
@@ -102,9 +103,8 @@ function Sheet({ children }: { children: ReactNode }) {
               : { type: "spring", stiffness: 340, damping: 30 }
           }
         >
-          <div className="mb-4 flex items-center justify-between">
-            <span aria-hidden="true" className="w-11" />
-            <h2 className="text-lg font-bold">Your kitchen</h2>
+          {/* Close comes first in the markup, so opening the panel lands on it. */}
+          <div className="mb-4 flex flex-row-reverse items-center justify-between">
             <button
               aria-label="Close"
               className="flex size-11 items-center justify-center rounded-full border-2 border-navy"
@@ -113,6 +113,8 @@ function Sheet({ children }: { children: ReactNode }) {
             >
               <CloseIcon />
             </button>
+            <h2 className="text-lg font-bold">Your kitchen</h2>
+            <SoundToggle />
           </div>
           <div className="flex flex-col items-center gap-4 text-center">
             <SheetOpenContext value={open}>{children}</SheetOpenContext>

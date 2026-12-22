@@ -3,8 +3,7 @@
 import { IngredientIcon } from "@/components/ingredient-icon";
 import type { Ingredient } from "@/lib/spin/types";
 
-const DIFFICULTY_MAX = 5;
-
+/** One ingredient in a column of the slot window. */
 export function IngredientCard({
   ingredient,
   nameTestId,
@@ -13,28 +12,21 @@ export function IngredientCard({
   /** Optional data-testid for the name element (the reel passes its reelName id). */
   nameTestId?: string;
 }) {
-  const difficulty = Math.min(
-    DIFFICULTY_MAX,
-    Math.max(0, Math.round(ingredient.difficulty)),
-  );
-
   return (
-    <div className="flex h-full w-full items-center gap-2">
+    <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-1 text-center">
       <IngredientIcon
-        className={{ emoji: "text-6xl w-20 text-center", sprite: "size-20" }}
+        className={{
+          emoji: "flex size-24 shrink-0 items-center justify-center text-7xl",
+          sprite: "size-24",
+        }}
         ingredient={ingredient}
       />
-      <div className="min-w-0 flex-1 text-left">
-        <p
-          data-testid={nameTestId}
-          className="text-balance break-words text-xl font-bold leading-6"
-        >
-          {ingredient.name}
-        </p>
-        <p className="mt-1 text-sm text-slate">
-          Difficulty {difficulty} of {DIFFICULTY_MAX}
-        </p>
-      </div>
+      <p
+        data-testid={nameTestId}
+        className="line-clamp-2 h-11 w-full hyphens-auto break-words text-base font-bold leading-[22px]"
+      >
+        {ingredient.name}
+      </p>
     </div>
   );
 }

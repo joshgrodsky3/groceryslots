@@ -11,47 +11,38 @@ export type KitchenView = {
   partnerHere: boolean;
 };
 
-function CookChip({ cook, note }: { cook: Cook; note: string }) {
-  return (
-    <span className="flex min-w-0 flex-1 items-center justify-center gap-2">
-      <span aria-hidden="true" className="text-3xl leading-none">
-        {cook.avatar ?? NO_AVATAR}
-      </span>
-      <span className="flex min-w-0 flex-col text-left">
-        <span className="truncate text-sm font-bold">{cook.name}</span>
-        <span className="text-xs text-mist">{note}</span>
-      </span>
-    </span>
-  );
-}
-
-/** Always on screen in a kitchen: which one and who's in it. */
+/** Which kitchen you're in; opens the panel. Your partner only shows if away. */
 export function KitchenBar({ kitchen }: { kitchen: KitchenView }) {
-  const { name, you, partner, partnerHere } = kitchen;
+  const { name, partner, partnerHere } = kitchen;
+  const who = !partner
+    ? "Invite your partner"
+    : `${partner.name} is ${partnerHere ? "here" : "away"}`;
   return (
     // The page tightens its header when this is on screen.
-    <div className="flex w-full max-w-md flex-col" data-kitchen>
-      <button
-        className="flex w-full flex-col gap-1 rounded-2xl bg-navy p-2"
-        // The kitchen panel follows this query parameter.
-        onClick={() => window.history.replaceState(null, "", "?kitchen=open")}
-        type="button"
-      >
-        <span className="text-sm font-semibold text-butter">
-          Kitchen: {name}
-        </span>
-        <span className="flex w-full items-center gap-2">
-          <CookChip cook={you} note="you" />
-          {partner ? (
-            <CookChip
-              cook={partner}
-              note={partnerHere ? "here now" : "not here"}
-            />
-          ) : (
-            <span className="flex-1 text-sm font-semibold">+ Invite</span>
+    <button
+      data-kitchen
+      aria-label={`Kitchen ${name}. ${who}`}
+      className="ml-auto flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-navy px-4 text-base font-bold"
+      // The kitchen panel follows this query parameter.
+      onClick={() => window.history.replaceState(null, "", "?kitchen=open")}
+      type="button"
+    >
+      <span className="truncate">{name}</span>
+      {partner ? (
+        <>
+          <span
+            aria-hidden="true"
+            className={partnerHere ? "" : "opacity-40 grayscale"}
+          >
+            {partner.avatar ?? NO_AVATAR}
+          </span>
+          {partnerHere ? null : (
+            <span className="text-sm font-medium text-mist">away</span>
           )}
-        </span>
-      </button>
-    </div>
+        </>
+      ) : (
+        <span className="text-sm text-butter">Invite</span>
+      )}
+    </button>
   );
 }

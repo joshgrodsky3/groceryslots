@@ -19,8 +19,11 @@ import {
   TEST_IDS,
 } from "@/lib/spin/types";
 
-/** One ingredient row in the scrolling strip, and the height of the reel window. */
-const ROW_PX = 88;
+/** One ingredient row in the scrolling strip. */
+const ROW_PX = 160;
+/** The column above the lock mark; rows either side of the middle one peek in. */
+const WINDOW_PX = 280;
+const CENTER_PX = (WINDOW_PX - ROW_PX) / 2;
 /** How far the strip overshoots its resting place before settling back. */
 const OVERSHOOT_PX = 14;
 /** Reduced motion: short fade before the result is shown. */
@@ -47,6 +50,7 @@ export function Reel({
   locked,
   lockedBy,
   canLock,
+  compact = false,
   onToggleLock,
   onLanded,
 }: ReelProps) {
@@ -129,56 +133,54 @@ export function Reel({
   const label = REEL_LABELS[reel];
   const lockName = locked ? BUTTON_NAMES.unlock(reel) : BUTTON_NAMES.lock(reel);
 
-  // A locked tray turns butter, handles and rim.
-  const handle = `absolute top-1/2 h-12 w-4 -translate-y-1/2 rounded-lg ${locked ? "bg-butter" : "bg-navy"}`;
+  // Your own locks (and solo ones) are butter; your partner's stay plain.
+  const yours = locked && (!lockedBy || lockedBy === "you");
 
   return (
     <section
       data-testid={TEST_IDS.reel(reel)}
       aria-label={label}
-      className="on-enamel relative w-full min-w-0"
+      className={`relative flex min-w-0 flex-1 flex-col ${yours && !compact ? "bg-butter/30" : ""}`}
     >
-      <span aria-hidden="true" className={`${handle} -left-2`} />
-      <span aria-hidden="true" className={`${handle} -right-2`} />
       <div
-        className={`relative flex items-center gap-2 rounded-3xl border-[7px] bg-enamel px-2 text-navy shadow-lg shadow-navy/30 ${
-          locked ? "border-butter ring-2 ring-navy" : "border-navy"
-        }`}
+        className="relative w-full overflow-hidden"
+        style={{ height: compact ? 184 : WINDOW_PX }}
       >
-        <div
-          className="relative min-w-0 flex-1 overflow-hidden"
-          style={{ height: ROW_PX }}
-        >
-          {body}
-        </div>
+        {body}
+      </div>
 
-        <div className="flex w-22 shrink-0 flex-col items-center">
-          <span className="text-sm font-medium text-slate">{label}</span>
-          <div className="flex h-11 w-full items-center justify-center">
-            {canLock ? (
-              <button
-                type="button"
-                aria-pressed={locked}
-                aria-label={lockName}
-                onClick={onToggleLock}
-                className={`flex h-11 w-full items-center justify-center gap-1 rounded-xl border-2 text-sm font-bold ${
-                  locked ? "border-butter bg-butter" : "border-navy"
-                }`}
-              >
-                <LockIcon open={!locked} />
-                {locked ? "Unlock" : "Lock"}
-              </button>
-            ) : locked ? (
-              <LockIcon />
-            ) : null}
-          </div>
+      {compact ? null : (
+        <div className="flex h-10 items-start justify-center px-1">
           {locked ? (
-            <p className="max-w-full truncate text-xs font-semibold">
-              {lockedBy ? `by ${lockedBy}` : "Locked"}
+            <p
+              className={`flex h-7 max-w-full items-center gap-1 rounded-full px-2 text-sm font-bold ${yours ? "bg-butter" : ""}`}
+            >
+              <LockIcon />
+              <span className="sr-only">
+                {lockedBy ? `Locked by ${lockedBy}` : "Locked"}
+              </span>
+              <span aria-hidden="true" className="truncate">
+                {lockedBy === "you" ? "You" : (lockedBy ?? "Locked")}
+              </span>
             </p>
+          ) : canLock ? (
+            <span className="text-slate">
+              <LockIcon open />
+            </span>
           ) : null}
         </div>
-      </div>
+      )}
+
+      {canLock ? (
+        // The whole column is the control.
+        <button
+          type="button"
+          aria-pressed={locked}
+          aria-label={lockName}
+          onClick={onToggleLock}
+          className="absolute inset-0 -outline-offset-4"
+        />
+      ) : null}
     </section>
   );
 }
@@ -206,11 +208,12 @@ function ScrollingStrip({
   spinMs: number;
   onSettled: () => void;
 }) {
-  const landIndex = result.strip.length;
   const filler = result.strip[0] ?? result.ingredient;
   // Two trailing fillers keep the overshoot from showing an empty window.
-  const rows = [...result.strip, result.ingredient, filler, filler];
-  const restY = -landIndex * ROW_PX;
+  // One filler above, so the row over the middle is never blank.
+  const rows = [filler, ...result.strip, result.ingredient, filler, filler];
+  const startY = CENTER_PX - ROW_PX;
+  const restY = CENTER_PX - (result.strip.length + 1) * ROW_PX;
   const overshootY = restY - OVERSHOOT_PX;
 
   return (
@@ -218,8 +221,8 @@ function ScrollingStrip({
       data-testid="reel-strip"
       aria-hidden="true"
       className="absolute inset-x-0 top-0 w-full"
-      initial={{ y: 0 }}
-      animate={{ y: [0, overshootY, restY] }}
+      initial={{ y: startY }}
+      animate={{ y: [startY, overshootY, restY] }}
       transition={{
         duration: spinMs / 1000,
         times: [0, 0.8, 1],
@@ -230,17 +233,18 @@ function ScrollingStrip({
       {rows.map((row, position) => (
         <div
           key={`${position}-${row.id}`}
-          className="flex w-full items-center gap-2"
+          className="flex w-full flex-col items-center justify-center gap-3 px-1"
           style={{ height: ROW_PX }}
         >
           <IngredientIcon
             className={{
-              emoji: "text-6xl w-20 text-center",
-              sprite: "size-20",
+              emoji:
+                "flex size-24 shrink-0 items-center justify-center text-7xl",
+              sprite: "size-24",
             }}
             ingredient={row}
           />
-          <span className="min-w-0 flex-1 truncate text-left text-xl font-bold">
+          <span className="line-clamp-2 h-11 w-full break-words text-center text-base font-bold leading-[22px]">
             {row.name}
           </span>
         </div>

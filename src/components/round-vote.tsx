@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Round, Vote } from "@/lib/spin/round";
 import { BUTTON_NAMES } from "@/lib/spin/types";
-import { BUTTER, ENAMEL, TEXT_LINK } from "@/lib/ui";
+import { BUTTER, TEXT_LINK } from "@/lib/ui";
 
 const LABEL: Record<Vote, string> = { keep: "Keep", reroll: "Re-roll" };
 
@@ -13,13 +13,11 @@ export function keptMessage(
   me: string,
   partner: { id: string; name: string } | null,
 ): string {
-  if (round.respins_left === 0)
-    return "Final roll. This is what you're cooking.";
+  if (round.respins_left === 0) return "Final roll";
   const mine = round.votes[me];
   const theirs = partner ? round.votes[partner.id] : undefined;
-  return mine && theirs && partner
-    ? `Keeping it. You: ${LABEL[mine]}, ${partner.name}: ${LABEL[theirs]}`
-    : "Keeping it. This is what you're cooking.";
+  if (!mine || !theirs) return "Keeping it";
+  return mine === theirs ? "You both kept it" : "Split vote, keeping it";
 }
 
 /** Keep or re-roll, then the outcome, for a shared kitchen. */
@@ -58,24 +56,27 @@ export function RoundVote({
   } else if (stuck) {
     message = "The re-roll didn't go through. Tap Re-roll again.";
   } else if (mine) {
-    message = `You voted ${LABEL[mine]}. Waiting for ${partner?.name ?? "your partner"}.`;
+    message = `Waiting for ${partner?.name ?? "your partner"}`;
   } else if (theirs) {
-    message = `${partner?.name} has voted. Lock if you want to, then vote.`;
+    message = `${partner?.name} voted`;
   } else {
-    message = "Lock if you want to, then vote.";
+    message = "";
   }
+
+  // One filled button: Keep, until you have picked.
+  const look = (choice: Vote) =>
+    (mine ? mine === choice : choice === "keep")
+      ? `${BUTTER} ${mine ? "disabled:opacity-100" : ""}`
+      : `${TEXT_LINK} min-h-12 text-lg font-semibold text-enamel no-underline disabled:opacity-40`;
 
   return (
     // Stays at the bottom of the screen, so voting never needs a scroll.
-    <div className="sticky bottom-0 z-10 flex w-full max-w-md flex-col items-center gap-2 bg-cobalt px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <p
-        aria-live="polite"
-        className="flex min-h-5 items-center text-center text-base"
-      >
+    <div className="sticky bottom-0 z-10 flex w-full flex-col items-center gap-2 bg-cobalt pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <p aria-live="polite" className="min-h-6 text-center text-base">
         {message}
       </p>
       {voting ? (
-        <div className="flex w-full gap-3">
+        <div className="flex w-full flex-col gap-1">
           {(["keep", "reroll"] as const).map((choice) => (
             <button
               key={choice}
@@ -83,7 +84,7 @@ export function RoundVote({
               aria-pressed={mine === choice}
               disabled={!!mine && !(stuck && choice === "reroll")}
               onClick={() => onVote(choice)}
-              className={`${mine === choice ? `${BUTTER} disabled:opacity-100` : ENAMEL} flex-1`}
+              className={`${look(choice)} w-full`}
             >
               {LABEL[choice]}
             </button>

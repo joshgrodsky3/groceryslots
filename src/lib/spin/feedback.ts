@@ -54,15 +54,16 @@ const VIBRATE_PULL_MS = 20;
 const VIBRATE_LAND_MS = 12;
 const VIBRATE_DONE_PATTERN = [15, 40, 25];
 
-function readStoredMuted(): boolean {
+function readStoredMuted(): boolean | null {
   try {
     if (typeof localStorage !== "undefined") {
-      return localStorage.getItem(MUTED_STORAGE_KEY) === "1";
+      const stored = localStorage.getItem(MUTED_STORAGE_KEY);
+      return stored === null ? null : stored === "1";
     }
   } catch {
-    // Storage blocked or throwing (private mode): fall through to unmuted.
+    // Storage blocked or throwing (private mode): use the value in memory.
   }
-  return false;
+  return null;
 }
 
 function writeStoredMuted(muted: boolean): void {
@@ -114,15 +115,11 @@ function playTone(
  * Nothing global is touched until a method is called.
  */
 export function createFeedback(): Feedback {
-  let muted: boolean | null = null;
+  let muted = false;
   let context: AudioContextLike | null = null;
 
-  const isMuted = (): boolean => {
-    if (muted === null) {
-      muted = readStoredMuted();
-    }
-    return muted;
-  };
+  // Read every time: the sound switch lives in another component.
+  const isMuted = (): boolean => readStoredMuted() ?? muted;
 
   /** Creates the AudioContext on first use (inside a user gesture) and resumes it if suspended. */
   const getContext = (): AudioContextLike | null => {

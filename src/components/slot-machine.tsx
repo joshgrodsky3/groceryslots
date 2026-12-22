@@ -4,7 +4,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { castVote, endRound, lockReel, spinRound } from "@/app/actions/round";
 import { spin } from "@/app/actions/spin";
 import { CookOff } from "@/components/cook-off";
-import { SoundIcon } from "@/components/icons";
+import { CookTimer } from "@/components/cook-timer";
 import { KitchenBar } from "@/components/kitchen-bar";
 import { Reel } from "@/components/reel";
 import { Results, resultsReady } from "@/components/results";
@@ -22,7 +22,7 @@ import {
   type ReelResult,
   TEST_IDS,
 } from "@/lib/spin/types";
-import { BUTTER, ENAMEL } from "@/lib/ui";
+import { BUTTER, TEXT_LINK } from "@/lib/ui";
 
 /** How long each reel scrolls, left to right, so they stop one after another. */
 const SPIN_MS = [3000, 4000, 5000] as const;
@@ -37,24 +37,11 @@ export function SlotMachine() {
   const [state, dispatch] = useReducer(gameReducer, initialGameState);
   // Created once on the client; every method of the feedback object is a no-op where audio is unavailable.
   const [feedback] = useState<Feedback>(createFeedback);
-  const [muted, setMuted] = useState(false);
   // Synchronous guard so a double click cannot start two spins before React re-renders.
   const inFlight = useRef(false);
   const previousPhase = useRef(state.phase);
-  const {
-    shared,
-    kitchen,
-    activity,
-    lastMeal,
-    lastRoundId,
-    round,
-    announce,
-    move,
-  } = useSharedRound(dispatch, state.phase === "spinning");
-
-  useEffect(() => {
-    setMuted(feedback.isMuted());
-  }, [feedback]);
+  const { shared, kitchen, activity, lastRoundId, round, announce, move } =
+    useSharedRound(dispatch, state.phase === "spinning");
 
   useEffect(() => {
     // A failed re-spin also ends in "landed" (with the old results); only a completed spin plays the chime.
@@ -98,7 +85,7 @@ export function SlotMachine() {
   // Likewise for the last result, until the next pull.
   const showResults =
     shared && state.phase === "idle" && !!partner && resultsReady(last.dishes);
-  const trays = !plateUp && !showResults;
+  const judging = plateUp && round?.status === "judging";
   const lockerName = (index: number) => {
     const by = round?.locked_by[index];
     if (!by) return null;
@@ -186,14 +173,6 @@ export function SlotMachine() {
     }
   }
 
-  function toggleMute() {
-    const next = !muted;
-    feedback.setMuted(next);
-    setMuted(next);
-  }
-
-  const muteLabel = muted ? BUTTON_NAMES.unmute : BUTTON_NAMES.mute;
-
   const rerolling = shared && spinning && state.respinsLeft < MAX_RESPINS;
   const primaryLabel = !landed
     ? rerolling
@@ -209,27 +188,9 @@ export function SlotMachine() {
       : newRound;
   const primaryDisabled = spinning || (canRespin && allLocked);
 
-  const muteButton = (
-    <button
-      type="button"
-      onClick={toggleMute}
-      aria-label={muteLabel}
-      title={muteLabel}
-      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-mist/60"
-    >
-      <SoundIcon muted={muted} />
-    </button>
-  );
-
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-3">
-      {kitchen ? <KitchenBar kitchen={kitchen} /> : null}
-
-      {showResults && me && partner ? (
-        <Results dishes={last.dishes} me={me} partnerName={partner.name} />
-      ) : null}
-
-      <div className="flex w-full items-center justify-between gap-2">
+      <div className="flex min-h-11 w-full items-center justify-between gap-2">
         <p
           data-testid={TEST_IDS.respinsLeft}
           aria-live="polite"
@@ -244,101 +205,88 @@ export function SlotMachine() {
                 : `${state.respinsLeft} ${state.respinsLeft === 1 ? "re-spin" : "re-spins"} left`
               : ""}
         </p>
-        <span className="ml-auto">{muteButton}</span>
+        {kitchen ? <KitchenBar kitchen={kitchen} /> : null}
       </div>
 
-      <div className={trays ? "flex w-full flex-col gap-3 px-2" : "hidden"}>
-        <ul className="flex w-full flex-col gap-3">
-          {REEL_KEYS.map((reel, index) => (
-            <li key={reel}>
-              <Reel
-                reel={reel}
-                result={state.reels[index]}
-                spinning={
-                  state.spinningReels[index] &&
-                  !state.awaiting &&
-                  state.reels[index] !== null
-                }
-                spinMs={SPIN_MS[index]}
-                locked={state.locked[index]}
-                lockedBy={shared ? lockerName(index) : null}
-                canLock={
-                  shared
-                    ? landed &&
-                      !!round &&
-                      !!me &&
-                      canToggleLock(round, me, index)
-                    : canRespin
-                }
-                onToggleLock={() => toggleLock(index)}
-                onLanded={() => handleLanded(index)}
-              />
-            </li>
-          ))}
-        </ul>
-        {shared ? (
-          <p className="text-sm text-mist">
-            You both cook these three. One lock each per round.
-          </p>
-        ) : null}
-      </div>
+      {showResults && me && partner ? (
+        <Results dishes={last.dishes} me={me} partnerName={partner.name} />
+      ) : null}
 
-      {/* Fixed-height rows so the primary button stays put across idle, spinning and landed. */}
-      <div className="flex w-full flex-col items-center gap-2">
-        {shared && state.phase === "idle" && lastMeal.length === 3 ? (
-          <p className="text-sm text-mist">
-            Last meal: {lastMeal[0]}, {lastMeal[1]} and {lastMeal[2]}
-          </p>
-        ) : null}
-        <p
-          data-testid={TEST_IDS.status}
-          aria-live="polite"
-          // In a kitchen the reels already name all three; keep this for screen readers.
-          className={
-            shared && (landed || showResults)
-              ? "sr-only"
-              : "flex min-h-12 items-center justify-center text-center text-base font-semibold"
-          }
-        >
-          {spinning ? "Spinning…" : landed ? cookWithText(state.reels) : ""}
-        </p>
+      {plateUp && !judging && round?.started_at ? (
+        <CookTimer startedAt={round.started_at} minutes={round.timer_minutes} />
+      ) : null}
 
+      <ul
+        className={
+          showResults || judging
+            ? "hidden"
+            : "on-enamel flex w-full divide-x divide-navy/15 overflow-hidden rounded-3xl bg-enamel text-navy"
+        }
+      >
+        {REEL_KEYS.map((reel, index) => (
+          <li key={reel} className="flex min-w-0 flex-1">
+            <Reel
+              reel={reel}
+              result={state.reels[index]}
+              spinning={
+                state.spinningReels[index] &&
+                !state.awaiting &&
+                state.reels[index] !== null
+              }
+              spinMs={SPIN_MS[index]}
+              locked={state.locked[index]}
+              lockedBy={shared ? lockerName(index) : null}
+              compact={plateUp}
+              canLock={
+                shared
+                  ? landed && !!round && !!me && canToggleLock(round, me, index)
+                  : canRespin
+              }
+              onToggleLock={() => toggleLock(index)}
+              onLanded={() => handleLanded(index)}
+            />
+          </li>
+        ))}
+      </ul>
+
+      <p data-testid={TEST_IDS.status} aria-live="polite" className="sr-only">
+        {spinning ? "Spinning…" : landed ? cookWithText(state.reels) : ""}
+      </p>
+
+      <div className="flex w-full flex-col items-center gap-1">
         {showVote ? null : (
           <>
             <button
               type="button"
               onClick={primaryAction}
               disabled={primaryDisabled}
-              className={`${BUTTER} w-full max-w-xs`}
+              className={`${BUTTER} w-full`}
             >
               {primaryLabel}
             </button>
 
-            {canRespin && !shared ? (
+            {shared ? null : (
+              // Always takes its space, so nothing jumps when it appears.
               <button
                 type="button"
                 onClick={newRound}
-                className={`${ENAMEL} w-full max-w-xs`}
+                className={`${TEXT_LINK} ${canRespin ? "" : "invisible"}`}
               >
                 {BUTTON_NAMES.newRound}
               </button>
-            ) : shared ? null : (
-              <div aria-hidden="true" className="h-14 w-full max-w-xs" />
             )}
           </>
         )}
 
-        <div className="flex min-h-5 items-center justify-center">
-          {state.error ? (
-            <p
-              role="alert"
-              data-testid={TEST_IDS.error}
-              className="rounded-xl bg-enamel px-3 py-1 text-sm font-semibold text-[#a11d1d]"
-            >
-              {state.error}
-            </p>
-          ) : null}
-        </div>
+        {state.error ? (
+          <p
+            role="alert"
+            data-testid={TEST_IDS.error}
+            className="rounded-xl bg-enamel px-3 py-1 text-sm font-semibold text-[#a11d1d]"
+          >
+            {state.error}
+          </p>
+        ) : null}
       </div>
 
       {showVote && round && me && partner && cooking ? (
@@ -350,7 +298,6 @@ export function SlotMachine() {
           partner={partner}
           round={round}
           summary={keptMessage(round, me, partner)}
-          ingredients={state.reels.flatMap((r) => (r ? [r.ingredient] : []))}
         />
       ) : showVote && round && me ? (
         <RoundVote

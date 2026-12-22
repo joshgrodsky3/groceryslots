@@ -11,9 +11,6 @@ export default function Home() {
           <h1 className="text-4xl font-bold tracking-tight group-has-[[data-kitchen]]/main:sr-only sm:text-5xl">
             Grocery Slots
           </h1>
-          <p className="text-base text-mist group-has-[[data-kitchen]]/main:hidden">
-            Spin three ingredients and cook with them.
-          </p>
         </header>
 
         <SlotMachine />

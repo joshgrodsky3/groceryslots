@@ -40,8 +40,6 @@ export function useSharedRound(
   const partnerName = useRef("Your partner");
   const send = useRef<(move: Move) => void>(() => {});
   const pool = useRef<Ingredient[] | null>(null);
-  /** Ingredient names of the last round the kitchen settled on. */
-  const [lastMeal, setLastMeal] = useState<string[]>([]);
   const [lastRoundId, setLastRoundId] = useState<string | null>(null);
   const shown = useRef<Round | null>(null);
   /** Set after the first look, so opening the page doesn't replay a spin. */
@@ -109,7 +107,6 @@ export function useSharedRound(
       shown.current = null;
       seen.current = false;
       setRound(null);
-      setLastMeal([]);
       setLastRoundId(null);
       dispatch({ type: "new_round" });
       setActivity("");
@@ -209,10 +206,6 @@ export function useSharedRound(
       if (stale || busyRef.current) return;
       const recent = (data ?? []) as Round[];
       const kept = recent.find((r) => wasKept(r, cooks.length));
-      const names = (kept?.ingredient_ids ?? []).flatMap(
-        (id) => pool.current?.find((item) => item.id === id)?.name ?? [],
-      );
-      setLastMeal((old) => (String(old) === String(names) ? old : names));
       setLastRoundId(kept?.id ?? null);
       show(activeRound(recent[0] ?? null));
     }
@@ -268,7 +261,6 @@ export function useSharedRound(
       partnerHere: !!kitchen.partner && here.includes(kitchen.partner.id),
     },
     activity,
-    lastMeal,
     lastRoundId,
     round,
     announce,
