@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SlotMachine } from "@/components/slot-machine";
 
 export default function Home() {
@@ -14,6 +15,10 @@ export default function Home() {
         </header>
 
         <SlotMachine />
+
+        <Link className="text-sm underline" href="/kitchen">
+          Your kitchen
+        </Link>
       </main>
     </div>
   );
