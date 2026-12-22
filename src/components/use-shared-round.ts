@@ -34,12 +34,8 @@ export function useSharedRound(
   > | null>(null);
   const [here, setHere] = useState<string[]>([]);
   const [activity, setActivity] = useState("");
-  /** Who locked each reel, when we've been told. */
-  const [lockedBy, setLockedBy] = useState<(string | null)[]>([
-    null,
-    null,
-    null,
-  ]);
+  /** The round on screen, for locks and votes. */
+  const [round, setRound] = useState<Round | null>(null);
   const partnerName = useRef("Your partner");
   const send = useRef<(move: Move) => void>(() => {});
   const pool = useRef<Ingredient[] | null>(null);
@@ -59,10 +55,15 @@ export function useSharedRound(
       const before = shown.current;
       if (!round) {
         shown.current = null;
+        setRound(null);
         if (before || force) dispatch({ type: "new_round" });
         return;
       }
       if (!pool.current) return;
+      // Same object when nothing changed, so polling doesn't re-render.
+      setRound((old) =>
+        JSON.stringify(old) === JSON.stringify(round) ? old : round,
+      );
       const spun = !before || spinKey(before) !== spinKey(round);
       if (
         !force &&
@@ -98,6 +99,7 @@ export function useSharedRound(
       if (joined?.id === kitchenId) return;
       joined?.leave();
       shown.current = null;
+      setRound(null);
       dispatch({ type: "new_round" });
       setActivity("");
       setHere([]);
@@ -111,17 +113,7 @@ export function useSharedRound(
         .on("broadcast", { event: "move" }, ({ payload }) => {
           const move = parseMove(payload);
           if (!move) return;
-          const who = partnerName.current;
-          setActivity(describeMove(who, move));
-          if (move.type === "lock") {
-            setLockedBy((old) =>
-              old.map((by, i) =>
-                i === move.index ? (move.locked ? who : null) : by,
-              ),
-            );
-          } else if (move.type !== "respin") {
-            setLockedBy([null, null, null]);
-          }
+          setActivity(describeMove(partnerName.current, move));
           // Look right away rather than at the next tick.
           window.clearTimeout(timer);
           loop();
@@ -229,30 +221,20 @@ export function useSharedRound(
   /** Records your own move and tells the partner. */
   const announce = useCallback((move: Move) => {
     setActivity(describeMove("You", move));
-    if (move.type === "lock") {
-      setLockedBy((old) =>
-        old.map((by, i) =>
-          i === move.index ? (move.locked ? "you" : null) : by,
-        ),
-      );
-    } else if (move.type !== "respin") {
-      setLockedBy([null, null, null]);
-    }
     send.current(move);
   }, []);
 
-  /** Runs a change on the server and shows the result. Returns an error message. */
+  /** Runs a change on the server and shows the result. */
   const move = useCallback(
-    async (change: () => Promise<RoundResponse>): Promise<string | null> => {
+    async (change: () => Promise<RoundResponse>): Promise<RoundResponse> => {
       moving.current = true;
       version.current += 1;
       try {
         const response = await change();
-        if (!response.ok) return response.error;
-        show(response.round, true);
-        return null;
+        if (response.ok) show(response.round, true);
+        return response;
       } catch {
-        return "Something went wrong. Try again.";
+        return { ok: false, error: "Something went wrong. Try again." };
       } finally {
         moving.current = false;
         version.current += 1;
@@ -268,7 +250,7 @@ export function useSharedRound(
       partnerHere: !!kitchen.partner && here.includes(kitchen.partner.id),
     },
     activity,
-    lockedBy,
+    round,
     announce,
     move,
   };

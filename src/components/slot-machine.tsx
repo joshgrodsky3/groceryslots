@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
-import { endRound, lockReel, spinRound } from "@/app/actions/round";
+import { castVote, endRound, lockReel, spinRound } from "@/app/actions/round";
 import { spin } from "@/app/actions/spin";
 import { KitchenBar } from "@/components/kitchen-bar";
 import { Reel } from "@/components/reel";
+import { RoundVote } from "@/components/round-vote";
 import { useSharedRound } from "@/components/use-shared-round";
 import { createFeedback } from "@/lib/spin/feedback";
 import { gameReducer, initialGameState, lockedIds } from "@/lib/spin/game";
+import { canToggleLock, isVoting, type Vote } from "@/lib/spin/round";
 import {
   BUTTON_NAMES,
   type Feedback,
@@ -40,8 +42,10 @@ export function SlotMachine() {
   // Synchronous guard so a double click cannot start two spins before React re-renders.
   const inFlight = useRef(false);
   const previousPhase = useRef(state.phase);
-  const { shared, kitchen, activity, lockedBy, announce, move } =
-    useSharedRound(dispatch, state.phase === "spinning");
+  const { shared, kitchen, activity, round, announce, move } = useSharedRound(
+    dispatch,
+    state.phase === "spinning",
+  );
 
   useEffect(() => {
     setMuted(feedback.isMuted());
@@ -63,6 +67,14 @@ export function SlotMachine() {
   const spinning = state.phase === "spinning";
   const canRespin = landed && state.respinsLeft > 0;
   const allLocked = state.locked.every(Boolean);
+  const me = kitchen?.you.id;
+  const partner = kitchen?.partner ?? null;
+  const voting = !!round && isVoting(round);
+  const lockerName = (index: number) => {
+    const by = round?.locked_by[index];
+    if (!by) return null;
+    return by === me ? "you" : (partner?.name ?? "your partner");
+  };
 
   async function handleSpin() {
     if (inFlight.current || state.phase === "spinning") return;
@@ -72,10 +84,10 @@ export function SlotMachine() {
     dispatch({ type: "spin_started" });
     try {
       if (shared) {
-        const kind = state.phase === "landed" ? "respin" : "pull";
-        const error = await move(spinRound);
-        if (error) dispatch({ type: "spin_failed", error });
-        else announce({ type: kind });
+        const response = await move(spinRound);
+        if (!response.ok) {
+          dispatch({ type: "spin_failed", error: response.error });
+        } else announce({ type: "pull" });
         return;
       }
       const response = await spin(request);
@@ -104,19 +116,45 @@ export function SlotMachine() {
       dispatch({ type: "new_round" });
       return;
     }
-    const error = await move(endRound);
-    if (error) dispatch({ type: "spin_failed", error });
-    else announce({ type: "new_round" });
+    const response = await move(endRound);
+    if (!response.ok) {
+      dispatch({ type: "spin_failed", error: response.error });
+    } else announce({ type: "new_round" });
   }
 
-  function toggleLock(index: number) {
-    dispatch({ type: "toggle_lock", index });
-    // A failed save is corrected by the next check of the kitchen's round.
-    if (!shared) return;
-    const locked = !state.locked[index];
-    void move(() => lockReel(index, locked)).then((error) => {
-      if (!error) announce({ type: "lock", index, locked });
-    });
+  async function toggleLock(index: number) {
+    if (!shared) {
+      dispatch({ type: "toggle_lock", index });
+      return;
+    }
+    // The database enforces one lock each, so wait for its answer.
+    const locked = !round?.locked_by[index];
+    const response = await move(() => lockReel(index, locked));
+    if (response.ok && !!response.round?.locked_by[index] === locked) {
+      announce({ type: "lock", index, locked });
+    }
+  }
+
+  async function vote(choice: Vote) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    if (choice === "reroll") feedback.pull();
+    const before = round?.respins_left;
+    const response = await move(() => castVote(choice));
+    inFlight.current = false;
+    if (!response.ok) {
+      dispatch({ type: "spin_failed", error: response.error });
+    } else if (response.round) {
+      const { respins_left, status } = response.round;
+      announce({
+        type:
+          respins_left !== before
+            ? "respin"
+            : status === "cooking"
+              ? "keep"
+              : "vote",
+      });
+    }
   }
 
   function toggleMute() {
@@ -169,8 +207,15 @@ export function SlotMachine() {
                 }
                 spinMs={SPIN_MS[index]}
                 locked={state.locked[index]}
-                lockedBy={shared ? lockedBy[index] : null}
-                canLock={canRespin}
+                lockedBy={shared ? lockerName(index) : null}
+                canLock={
+                  shared
+                    ? landed &&
+                      !!round &&
+                      !!me &&
+                      canToggleLock(round, me, index)
+                    : canRespin
+                }
                 onToggleLock={() => toggleLock(index)}
                 onLanded={() => handleLanded(index)}
               />
@@ -179,7 +224,8 @@ export function SlotMachine() {
         </ul>
         {shared ? (
           <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-            One set of reels: you both cook these three.
+            One set of reels: you both cook these three. One lock each per
+            round.
           </p>
         ) : null}
       </div>
@@ -199,25 +245,45 @@ export function SlotMachine() {
           className="flex h-5 items-center text-sm text-zinc-500 dark:text-zinc-400"
         >
           {landed || state.respinsLeft < MAX_RESPINS
-            ? `${state.respinsLeft} ${state.respinsLeft === 1 ? "re-spin" : "re-spins"} left${shared ? " between you" : ""}`
+            ? shared
+              ? `Roll ${MAX_RESPINS + 1 - state.respinsLeft} of ${MAX_RESPINS + 1}`
+              : `${state.respinsLeft} ${state.respinsLeft === 1 ? "re-spin" : "re-spins"} left`
             : ""}
         </p>
 
-        <button
-          type="button"
-          onClick={primaryAction}
-          disabled={primaryDisabled}
-          className={PRIMARY_BUTTON}
-        >
-          {primaryLabel}
-        </button>
-
-        {canRespin ? (
-          <button type="button" onClick={newRound} className={SECONDARY_BUTTON}>
-            {BUTTON_NAMES.newRound}
-          </button>
+        {shared && landed && round && me ? (
+          <RoundVote
+            me={me}
+            onNewRound={newRound}
+            onVote={vote}
+            partner={partner}
+            partnerHere={!!kitchen?.partnerHere}
+            round={round}
+            voting={voting}
+          />
         ) : (
-          <div aria-hidden="true" className="h-12 w-full max-w-xs" />
+          <>
+            <button
+              type="button"
+              onClick={primaryAction}
+              disabled={primaryDisabled}
+              className={PRIMARY_BUTTON}
+            >
+              {primaryLabel}
+            </button>
+
+            {canRespin ? (
+              <button
+                type="button"
+                onClick={newRound}
+                className={SECONDARY_BUTTON}
+              >
+                {BUTTON_NAMES.newRound}
+              </button>
+            ) : (
+              <div aria-hidden="true" className="h-12 w-full max-w-xs" />
+            )}
+          </>
         )}
 
         <div className="flex min-h-5 items-center justify-center">

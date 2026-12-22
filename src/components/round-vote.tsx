@@ -1,0 +1,91 @@
+"use client";
+
+import type { Round, Vote } from "@/lib/spin/round";
+import { BUTTON_NAMES } from "@/lib/spin/types";
+
+const BUTTON =
+  "inline-flex h-12 flex-1 items-center justify-center rounded-full border text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed";
+const IDLE =
+  "border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-900";
+const CHOSEN = "border-amber-400 bg-amber-400 text-zinc-950";
+
+const LABEL: Record<Vote, string> = { keep: "Keep", reroll: "Re-roll" };
+
+/** Keep or re-roll, then the outcome, for a shared kitchen. */
+export function RoundVote({
+  round,
+  voting,
+  me,
+  partner,
+  partnerHere,
+  onVote,
+  onNewRound,
+}: {
+  round: Round;
+  voting: boolean;
+  me: string;
+  partner: { id: string; name: string } | null;
+  partnerHere: boolean;
+  onVote: (vote: Vote) => void;
+  onNewRound: () => void;
+}) {
+  const mine = round.votes[me];
+  const theirs = partner ? round.votes[partner.id] : undefined;
+  // Both asked to re-roll but it didn't happen (a dropped request): let either retry.
+  const stuck = mine === "reroll" && (!partner || theirs === "reroll");
+
+  let message: string;
+  if (!voting) {
+    message =
+      round.respins_left === 0
+        ? "Final roll. This is what you're cooking."
+        : mine && theirs && partner
+          ? `Keeping it. You: ${LABEL[mine]}, ${partner.name}: ${LABEL[theirs]}`
+          : "Keeping it. This is what you're cooking.";
+  } else if (stuck) {
+    message = "The re-roll didn't go through. Tap Re-roll again.";
+  } else if (mine) {
+    message = `You voted ${LABEL[mine]}. Waiting for ${partner?.name ?? "your partner"}.`;
+  } else if (theirs) {
+    message = `${partner?.name} has voted. Lock if you want to, then vote.`;
+  } else {
+    message = "Lock if you want to, then vote.";
+  }
+
+  return (
+    <div className="flex w-full max-w-xs flex-col items-center gap-3">
+      <p
+        aria-live="polite"
+        className="flex min-h-10 items-center text-center text-sm text-zinc-600 dark:text-zinc-300"
+      >
+        {message}
+      </p>
+      {voting ? (
+        <div className="flex w-full gap-3">
+          {(["keep", "reroll"] as const).map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              aria-pressed={mine === choice}
+              disabled={!!mine && !(stuck && choice === "reroll")}
+              onClick={() => onVote(choice)}
+              className={`${BUTTON} ${mine === choice ? CHOSEN : IDLE}`}
+            >
+              {LABEL[choice]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {/* While your partner is around, scrapping a round would skip their vote. */}
+      {!voting || !partnerHere ? (
+        <button
+          type="button"
+          onClick={onNewRound}
+          className={`${BUTTON} ${IDLE} w-full flex-none`}
+        >
+          {BUTTON_NAMES.newRound}
+        </button>
+      ) : null}
+    </div>
+  );
+}

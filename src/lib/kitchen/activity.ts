@@ -4,6 +4,8 @@ import { REEL_KEYS, REEL_LABELS } from "@/lib/spin/types";
 export type Move =
   | { type: "pull" }
   | { type: "respin" }
+  | { type: "keep" }
+  | { type: "vote" }
   | { type: "lock"; index: number; locked: boolean }
   | { type: "new_round" };
 
@@ -11,7 +13,13 @@ export type Move =
 export function parseMove(value: unknown): Move | null {
   if (typeof value !== "object" || value === null) return null;
   const { type, index, locked } = value as Record<string, unknown>;
-  if (type === "pull" || type === "respin" || type === "new_round") {
+  if (
+    type === "pull" ||
+    type === "respin" ||
+    type === "keep" ||
+    type === "vote" ||
+    type === "new_round"
+  ) {
     return { type };
   }
   if (
@@ -29,7 +37,11 @@ export function describeMove(who: string, move: Move): string {
     case "pull":
       return `${who} pulled the lever`;
     case "respin":
-      return `${who} re-spun`;
+      return "Both voted to re-roll";
+    case "keep":
+      return "Keeping this spin";
+    case "vote":
+      return `${who} voted`;
     case "new_round":
       return `${who} cleared the reels for a new round`;
     case "lock": {
