@@ -3,9 +3,12 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { castVote, endRound, lockReel, spinRound } from "@/app/actions/round";
 import { spin } from "@/app/actions/spin";
+import { CookOff } from "@/components/cook-off";
 import { KitchenBar } from "@/components/kitchen-bar";
 import { Reel } from "@/components/reel";
-import { RoundVote } from "@/components/round-vote";
+import { Results } from "@/components/results";
+import { keptMessage, RoundVote } from "@/components/round-vote";
+import { useDishes } from "@/components/use-dishes";
 import { useSharedRound } from "@/components/use-shared-round";
 import { createFeedback } from "@/lib/spin/feedback";
 import { gameReducer, initialGameState, lockedIds } from "@/lib/spin/game";
@@ -42,8 +45,16 @@ export function SlotMachine() {
   // Synchronous guard so a double click cannot start two spins before React re-renders.
   const inFlight = useRef(false);
   const previousPhase = useRef(state.phase);
-  const { shared, kitchen, activity, lastMeal, round, announce, move } =
-    useSharedRound(dispatch, state.phase === "spinning");
+  const {
+    shared,
+    kitchen,
+    activity,
+    lastMeal,
+    lastRoundId,
+    round,
+    announce,
+    move,
+  } = useSharedRound(dispatch, state.phase === "spinning");
 
   useEffect(() => {
     setMuted(feedback.isMuted());
@@ -69,6 +80,18 @@ export function SlotMachine() {
   const partner = kitchen?.partner ?? null;
   const voting = !!round && isVoting(round);
   const showVote = shared && landed && !!round && !!me;
+  // A kept spin with two cooks goes on to the cook-off.
+  const cooking = !!round && !!partner && !voting;
+  const cookOff = useDishes(
+    showVote && cooking ? (round?.id ?? null) : null,
+    me ?? null,
+    true,
+  );
+  const last = useDishes(
+    shared && state.phase === "idle" ? lastRoundId : null,
+    me ?? null,
+    false,
+  );
   const lockerName = (index: number) => {
     const by = round?.locked_by[index];
     if (!by) return null;
@@ -197,6 +220,11 @@ export function SlotMachine() {
     >
       {kitchen ? <KitchenBar kitchen={kitchen} /> : null}
 
+      {/* The last cook-off goes above the empty reels, so it is seen first. */}
+      {shared && state.phase === "idle" && me && partner ? (
+        <Results dishes={last.dishes} me={me} partnerName={partner.name} />
+      ) : null}
+
       <div className="flex w-full flex-col gap-0">
         {shared ? null : (
           <div className="mb-2 flex w-full justify-end">{muteButton}</div>
@@ -313,7 +341,17 @@ export function SlotMachine() {
         </div>
       </div>
 
-      {showVote && round && me ? (
+      {showVote && round && me && partner && cooking ? (
+        <CookOff
+          key={round.id}
+          cookOff={cookOff}
+          me={me}
+          onNewRound={newRound}
+          partner={partner}
+          round={round}
+          summary={keptMessage(round, me, partner)}
+        />
+      ) : showVote && round && me ? (
         <RoundVote
           key={round.id}
           me={me}

@@ -8,6 +8,9 @@ export type Round = {
   locked_at: (number | null)[];
   respins_left: number;
   status: string;
+  /** When the cooking timer began. */
+  started_at: string | null;
+  timer_minutes: number;
   /** This roll's votes, by user id. */
   votes: Record<string, Vote>;
 };
@@ -15,7 +18,7 @@ export type Round = {
 export type Vote = "keep" | "reroll";
 
 export const ROUND_COLUMNS =
-  "id, ingredient_ids, locked_reels, locked_by, locked_at, respins_left, status, votes";
+  "id, ingredient_ids, locked_reels, locked_by, locked_at, respins_left, status, votes, started_at, timer_minutes";
 
 export type RoundResponse =
   | { ok: true; round: Round | null }

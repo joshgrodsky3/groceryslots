@@ -10,6 +10,8 @@ const round = (over: Partial<Round> = {}): Round => ({
   respins_left: 2,
   status: "spinning",
   votes: {},
+  started_at: null,
+  timer_minutes: 60,
   ...over,
 });
 

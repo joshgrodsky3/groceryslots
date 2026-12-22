@@ -12,6 +12,21 @@ const CHOSEN = "border-amber-400 bg-amber-400 text-zinc-950";
 
 const LABEL: Record<Vote, string> = { keep: "Keep", reroll: "Re-roll" };
 
+/** How the spin was settled. */
+export function keptMessage(
+  round: Round,
+  me: string,
+  partner: { id: string; name: string } | null,
+): string {
+  if (round.respins_left === 0)
+    return "Final roll. This is what you're cooking.";
+  const mine = round.votes[me];
+  const theirs = partner ? round.votes[partner.id] : undefined;
+  return mine && theirs && partner
+    ? `Keeping it. You: ${LABEL[mine]}, ${partner.name}: ${LABEL[theirs]}`
+    : "Keeping it. This is what you're cooking.";
+}
+
 /** Keep or re-roll, then the outcome, for a shared kitchen. */
 export function RoundVote({
   round,
@@ -44,12 +59,7 @@ export function RoundVote({
 
   let message: string;
   if (!voting) {
-    message =
-      round.respins_left === 0
-        ? "Final roll. This is what you're cooking."
-        : mine && theirs && partner
-          ? `Keeping it. You: ${LABEL[mine]}, ${partner.name}: ${LABEL[theirs]}`
-          : "Keeping it. This is what you're cooking.";
+    message = keptMessage(round, me, partner);
   } else if (stuck) {
     message = "The re-roll didn't go through. Tap Re-roll again.";
   } else if (mine) {
