@@ -1,0 +1,43 @@
+name: Keep Supabase awake
+
+# Supabase pauses Free Plan projects with low activity over 7 days.
+# This pulls the lever on the live site every few days, which makes the app
+# read from the database. It needs no secrets, and fails if the site is broken.
+
+on:
+  schedule:
+    - cron: "17 14 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Pull the lever on the live site
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from "@playwright/test";
+
+          const browser = await chromium.launch();
+          try {
+            const page = await browser.newPage();
+            await page.goto("https://groceryslots.vercel.app");
+            await page.getByRole("button", { name: "Pull the lever", exact: true }).click();
+            await page.getByText(/^Cook with:/).waitFor({ timeout: 60000 });
+            console.log("Spin succeeded");
+          } finally {
+            await browser.close();
+          }
+          JS
