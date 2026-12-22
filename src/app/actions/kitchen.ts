@@ -1,6 +1,8 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseAvatar } from "@/lib/kitchen/avatar";
 import { parseInviteCode, parseName } from "@/lib/kitchen/validate";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,27 +13,30 @@ const FAILED = "Something went wrong. Try again.";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-/** Uses the current session, or starts an anonymous one, and saves the name. */
+/** Uses the current session, or starts an anonymous one, and saves the profile. */
 async function signInAs(
   supabase: Client,
   name: string,
+  avatar: string | null,
 ): Promise<string | null> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
+  let userId = user?.id;
+  if (!userId) {
     const { data, error } = await supabase.auth.signInAnonymously({
       options: { data: { name } },
     });
-    return error ? null : (data.user?.id ?? null);
+    if (error || !data.user) return null;
+    userId = data.user.id;
   }
 
   const { error } = await supabase
     .from("profiles")
-    .update({ display_name: name })
-    .eq("id", user.id);
-  return error ? null : user.id;
+    .update({ display_name: name, ...(avatar && { avatar_url: avatar }) })
+    .eq("id", userId);
+  return error ? null : userId;
 }
 
 export async function createKitchen(
@@ -43,14 +48,17 @@ export async function createKitchen(
   if (!name || !kitchenName) return { error: BAD_NAME };
 
   const supabase = await createClient();
-  if (!(await signInAs(supabase, name))) return { error: FAILED };
+  const avatar = parseAvatar(formData.get("avatar"));
+  if (!(await signInAs(supabase, name, avatar))) return { error: FAILED };
 
   const { error } = await supabase
     .from("kitchens")
     .insert({ name: kitchenName });
   if (error) return { error: FAILED };
 
-  redirect("/kitchen");
+  // The form lives in the slide-up panel, so stay put and re-render it.
+  refresh();
+  return { error: null };
 }
 
 export async function joinKitchen(
@@ -63,7 +71,8 @@ export async function joinKitchen(
   if (!code) return { error: "That invite link isn't valid." };
 
   const supabase = await createClient();
-  if (!(await signInAs(supabase, name))) return { error: FAILED };
+  const avatar = parseAvatar(formData.get("avatar"));
+  if (!(await signInAs(supabase, name, avatar))) return { error: FAILED };
 
   const { error } = await supabase.rpc("join_kitchen", { code });
   if (error) {
@@ -76,5 +85,25 @@ export async function joinKitchen(
     return { error: FAILED };
   }
 
-  redirect("/kitchen");
+  redirect("/?kitchen=open");
+}
+
+export async function setAvatar(value: string): Promise<KitchenFormState> {
+  const avatar = parseAvatar(value);
+  if (!avatar) return { error: FAILED };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: FAILED };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ avatar_url: avatar })
+    .eq("id", user.id);
+  if (error) return { error: FAILED };
+
+  refresh();
+  return { error: null };
 }

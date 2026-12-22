@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { KitchenContent } from "@/components/kitchen-content";
+import { KitchenSheet } from "@/components/kitchen-sheet";
 import { SlotMachine } from "@/components/slot-machine";
 
 export default function Home() {
@@ -16,9 +18,11 @@ export default function Home() {
 
         <SlotMachine />
 
-        <Link className="text-sm underline" href="/kitchen">
-          Your kitchen
-        </Link>
+        <KitchenSheet>
+          <Suspense fallback={<p>Loading…</p>}>
+            <KitchenContent />
+          </Suspense>
+        </KitchenSheet>
       </main>
     </div>
   );

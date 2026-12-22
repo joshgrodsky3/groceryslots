@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { KitchenForm } from "@/components/kitchen-form";
 import { PageShell } from "@/components/page-shell";
+import { SpringIn } from "@/components/spring-in";
 import { parseInviteCode } from "@/lib/kitchen/validate";
 
 export const metadata: Metadata = { title: "Join a kitchen · Grocery Slots" };
@@ -19,9 +20,11 @@ export default function JoinPage({
 }) {
   return (
     <PageShell title="Join a kitchen">
-      <Suspense fallback={<p>Loading…</p>}>
-        <Join params={params} />
-      </Suspense>
+      <SpringIn>
+        <Suspense fallback={<p>Loading…</p>}>
+          <Join params={params} />
+        </Suspense>
+      </SpringIn>
     </PageShell>
   );
 }
