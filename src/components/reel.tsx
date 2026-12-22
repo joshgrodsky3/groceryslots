@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { LockIcon } from "@/components/icons";
 import { IngredientCard } from "@/components/ingredient-card";
 import { IngredientIcon } from "@/components/ingredient-icon";
 import {
@@ -18,10 +19,8 @@ import {
   TEST_IDS,
 } from "@/lib/spin/types";
 
-/** One ingredient row in the scrolling strip, in px (same at every breakpoint). */
-const ROW_PX = 64;
-/** Three visible rows: the landing ingredient sits in the middle one. */
-const WINDOW_PX = ROW_PX * 3;
+/** One ingredient row in the scrolling strip, and the height of the reel window. */
+const ROW_PX = 92;
 /** How far the strip overshoots its resting place before settling back. */
 const OVERSHOOT_PX = 14;
 /** Reduced motion: short fade before the result is shown. */
@@ -130,69 +129,55 @@ export function Reel({
   const label = REEL_LABELS[reel];
   const lockName = locked ? BUTTON_NAMES.unlock(reel) : BUTTON_NAMES.lock(reel);
 
+  // A locked tray turns butter, handles and rim.
+  const handle = `absolute top-1/2 h-12 w-4 -translate-y-1/2 rounded-lg ${locked ? "bg-butter" : "bg-navy"}`;
+
   return (
     <section
       data-testid={TEST_IDS.reel(reel)}
       aria-label={label}
-      className={`flex w-full min-w-0 flex-col gap-3 rounded-2xl border bg-white p-2 shadow-sm sm:p-4 dark:bg-zinc-950 ${
-        locked
-          ? "border-amber-400 ring-2 ring-amber-400/70 dark:border-amber-400"
-          : "border-zinc-200 dark:border-zinc-800"
-      }`}
+      className="on-enamel relative w-full min-w-0"
     >
-      <div className="flex h-6 min-w-0 items-center justify-between gap-1">
-        <span className="min-w-0 truncate text-[11px] font-medium uppercase tracking-wider text-zinc-500 sm:text-sm dark:text-zinc-400">
-          {label}
-        </span>
-        {locked ? (
-          <>
-            <span className="shrink-0 text-xs sm:hidden">
-              <span aria-hidden="true">🔒</span>
-              <span className="sr-only">Locked</span>
-            </span>
-            <span className="hidden shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-semibold text-zinc-950 sm:inline-block">
-              Locked
-            </span>
-          </>
-        ) : null}
-      </div>
-
+      <span aria-hidden="true" className={`${handle} -left-2`} />
+      <span aria-hidden="true" className={`${handle} -right-2`} />
       <div
-        className="relative w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-900"
-        style={{ height: WINDOW_PX }}
+        className={`relative flex items-center gap-2 rounded-3xl border-[7px] bg-enamel px-2 text-navy shadow-lg shadow-navy/30 ${
+          locked ? "border-butter ring-2 ring-navy" : "border-navy"
+        }`}
       >
-        {body}
-        {useStrip ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-2 z-10 rounded-lg border-y-2 border-amber-400/80"
-            style={{ top: ROW_PX, height: ROW_PX }}
-          />
-        ) : null}
-      </div>
+        <div
+          className="relative min-w-0 flex-1 overflow-hidden"
+          style={{ height: ROW_PX }}
+        >
+          {body}
+        </div>
 
-      {locked && lockedBy ? (
-        <p className="-my-1 truncate text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-          🔒 by {lockedBy}
-        </p>
-      ) : null}
-
-      <div className="flex h-11 w-full items-center justify-center sm:h-9">
-        {canLock ? (
-          <button
-            type="button"
-            aria-pressed={locked}
-            aria-label={lockName}
-            onClick={onToggleLock}
-            className={`min-h-11 w-full rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:min-h-0 sm:w-auto ${
-              locked
-                ? "border-amber-400 bg-amber-400 text-zinc-950 hover:bg-amber-300"
-                : "border-zinc-300 text-zinc-700 hover:border-zinc-500 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-500"
-            }`}
-          >
-            {locked ? "Unlock" : "Lock"}
-          </button>
-        ) : null}
+        <div className="flex w-22 shrink-0 flex-col items-center">
+          <span className="text-sm font-medium text-slate">{label}</span>
+          <div className="flex h-11 w-full items-center justify-center">
+            {canLock ? (
+              <button
+                type="button"
+                aria-pressed={locked}
+                aria-label={lockName}
+                onClick={onToggleLock}
+                className={`flex h-11 w-full items-center justify-center gap-1 rounded-xl border-2 text-sm font-bold ${
+                  locked ? "border-butter bg-butter" : "border-navy"
+                }`}
+              >
+                <LockIcon open={!locked} />
+                {locked ? "Unlock" : "Lock"}
+              </button>
+            ) : locked ? (
+              <LockIcon />
+            ) : null}
+          </div>
+          {locked ? (
+            <p className="max-w-full truncate text-xs font-semibold">
+              {lockedBy ? `by ${lockedBy}` : "Locked"}
+            </p>
+          ) : null}
+        </div>
       </div>
     </section>
   );
@@ -203,7 +188,7 @@ function Placeholder() {
     <div className="flex h-full w-full items-center justify-center">
       <span
         aria-hidden="true"
-        className="text-7xl font-bold leading-none text-zinc-300 dark:text-zinc-700"
+        className="text-6xl font-bold leading-none text-cobalt/30"
       >
         ?
       </span>
@@ -211,7 +196,7 @@ function Placeholder() {
   );
 }
 
-/** Rows scroll up and settle on the landing ingredient (the middle visible row). */
+/** Rows scroll up and settle on the landing ingredient. */
 function ScrollingStrip({
   result,
   spinMs,
@@ -225,7 +210,7 @@ function ScrollingStrip({
   const filler = result.strip[0] ?? result.ingredient;
   // Two trailing fillers keep the overshoot from showing an empty window.
   const rows = [...result.strip, result.ingredient, filler, filler];
-  const restY = -(landIndex - 1) * ROW_PX;
+  const restY = -landIndex * ROW_PX;
   const overshootY = restY - OVERSHOOT_PX;
 
   return (
@@ -245,17 +230,17 @@ function ScrollingStrip({
       {rows.map((row, position) => (
         <div
           key={`${position}-${row.id}`}
-          className="flex w-full items-center justify-center gap-3 px-2 sm:px-4"
+          className="flex w-full items-center gap-2"
           style={{ height: ROW_PX }}
         >
           <IngredientIcon
             className={{
-              emoji: "text-4xl sm:text-3xl",
-              sprite: "size-12 sm:size-9",
+              emoji: "text-6xl w-20 text-center",
+              sprite: "size-20",
             }}
             ingredient={row}
           />
-          <span className="hidden min-w-0 truncate text-base font-medium text-zinc-800 sm:block dark:text-zinc-200">
+          <span className="min-w-0 flex-1 truncate text-left text-xl font-bold">
             {row.name}
           </span>
         </div>

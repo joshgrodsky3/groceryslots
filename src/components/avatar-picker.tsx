@@ -4,9 +4,8 @@ import { AVATARS } from "@/lib/kitchen/avatar";
 
 const TILE =
   "flex aspect-square items-center justify-center rounded-xl border text-2xl";
-const SELECTED =
-  "border-amber-400 bg-amber-400/20 shadow-[0_0_14px_-2px] shadow-amber-400/70";
-const UNSELECTED = "border-zinc-300 dark:border-zinc-700";
+const SELECTED = "border-2 border-navy bg-butter";
+const UNSELECTED = "border-navy/25";
 
 /** Change-avatar grid for an existing cook. */
 export function AvatarPicker({
@@ -24,7 +23,7 @@ export function AvatarPicker({
       {AVATARS.map((avatar) => (
         <button
           aria-pressed={avatar === value}
-          className={`${TILE} ${avatar === value ? SELECTED : UNSELECTED} focus-visible:outline-2 focus-visible:outline-amber-500`}
+          className={`${TILE} ${avatar === value ? SELECTED : UNSELECTED}`}
           key={avatar}
           onClick={() => onPick(avatar)}
           type="button"
@@ -50,7 +49,7 @@ export function AvatarField({
       <div className="grid grid-cols-6 gap-2">
         {AVATARS.map((avatar) => (
           <label
-            className={`${TILE} ${avatar === value ? SELECTED : UNSELECTED} cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-amber-500`}
+            className={`${TILE} ${avatar === value ? SELECTED : UNSELECTED} cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-navy`}
             key={avatar}
           >
             <input

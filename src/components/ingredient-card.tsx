@@ -1,15 +1,8 @@
 "use client";
 
 import { IngredientIcon } from "@/components/ingredient-icon";
-import type { Ingredient, PriceBand } from "@/lib/spin/types";
+import type { Ingredient } from "@/lib/spin/types";
 
-const PRICE_LABEL: Record<PriceBand, string> = {
-  cheap: "Cheap",
-  mid: "Mid",
-  splurge: "Splurge",
-};
-
-const DIFFICULTY_STEPS = [1, 2, 3, 4, 5] as const;
 const DIFFICULTY_MAX = 5;
 
 export function IngredientCard({
@@ -26,43 +19,22 @@ export function IngredientCard({
   );
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-center sm:gap-1.5">
+    <div className="flex h-full w-full items-center gap-2">
       <IngredientIcon
-        className={{
-          emoji: "text-4xl sm:text-6xl",
-          sprite: "size-12 sm:size-16",
-        }}
+        className={{ emoji: "text-6xl w-20 text-center", sprite: "size-20" }}
         ingredient={ingredient}
       />
-      <p
-        data-testid={nameTestId}
-        className="min-h-10 w-full break-words text-balance text-center text-sm font-semibold leading-tight text-zinc-950 sm:min-h-13 sm:text-xl dark:text-zinc-50"
-      >
-        {ingredient.name}
-      </p>
-      <p className="hidden text-sm text-zinc-500 sm:block dark:text-zinc-400">
-        {ingredient.aisle}
-      </p>
-      <div
-        role="img"
-        aria-label={`Difficulty ${difficulty} of ${DIFFICULTY_MAX}`}
-        className="flex items-center gap-1"
-      >
-        {DIFFICULTY_STEPS.map((step) => (
-          <span
-            key={step}
-            aria-hidden="true"
-            className={`h-2 w-2 rounded-full ${
-              step <= difficulty
-                ? "bg-amber-500 dark:bg-amber-400"
-                : "bg-zinc-300 dark:bg-zinc-700"
-            }`}
-          />
-        ))}
+      <div className="min-w-0 flex-1 text-left">
+        <p
+          data-testid={nameTestId}
+          className="text-balance break-words text-xl font-bold leading-6"
+        >
+          {ingredient.name}
+        </p>
+        <p className="mt-1 text-sm text-slate">
+          Difficulty {difficulty} of {DIFFICULTY_MAX}
+        </p>
       </div>
-      <span className="hidden rounded-full border border-zinc-200 px-2.5 py-0.5 text-xs font-medium text-zinc-700 sm:inline-flex dark:border-zinc-700 dark:text-zinc-300">
-        {PRICE_LABEL[ingredient.price_band]}
-      </span>
     </div>
   );
 }

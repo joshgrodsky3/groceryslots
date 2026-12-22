@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   title: "Grocery Slots",
   description: "A slot-machine cooking challenge for two.",
 };
+
+export const viewport: Viewport = { themeColor: "#1c43b5" };
 
 export default function RootLayout({
   children,

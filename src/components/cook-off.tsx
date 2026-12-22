@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DishPhoto } from "@/components/dish-photo";
+import { CameraIcon } from "@/components/icons";
+import { IngredientIcon } from "@/components/ingredient-icon";
 import type { useDishes } from "@/components/use-dishes";
 import {
   CRITERIA,
@@ -10,11 +12,8 @@ import {
   timeLeft,
 } from "@/lib/kitchen/cookoff";
 import type { Round } from "@/lib/spin/round";
-
-const BUTTON =
-  "inline-flex min-h-12 w-full items-center justify-center rounded-full border px-4 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed disabled:opacity-40";
-const PRIMARY = `${BUTTON} border-amber-400 bg-amber-400 text-zinc-950`;
-const QUIET = `${BUTTON} border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50`;
+import type { Ingredient } from "@/lib/spin/types";
+import { BUTTER, ENAMEL, TEXT_LINK } from "@/lib/ui";
 
 /** From a kept spin to the scores: timer, a photo each, then rate each other. */
 export function CookOff({
@@ -24,6 +23,7 @@ export function CookOff({
   cookOff,
   summary,
   onNewRound,
+  ingredients,
 }: {
   round: Round;
   me: string;
@@ -32,6 +32,7 @@ export function CookOff({
   /** How the spin was settled, shown before cooking starts. */
   summary: string;
   onNewRound: () => void;
+  ingredients: Ingredient[];
 }) {
   const { dishes, scored, addPhoto, score, startTimer } = cookOff;
   const [minutes, setMinutes] = useState<number>(60);
@@ -65,6 +66,7 @@ export function CookOff({
   useEffect(() => {
     if (step) panel.current?.scrollIntoView({ block: "nearest" });
   }, [step]);
+  const cookWith = ingredients.map((i) => i.name);
 
   async function run(action: () => Promise<boolean>, message: string) {
     setBusy(true);
@@ -82,13 +84,16 @@ export function CookOff({
     <button
       type="button"
       onClick={() => (armed ? onNewRound() : setArmed(true))}
-      className="min-h-11 px-4 text-sm text-zinc-500 underline underline-offset-4 dark:text-zinc-400"
+      className={TEXT_LINK}
     >
       {armed ? "Tap again to clear it for both" : "New round"}
     </button>
   );
   const error = failed ? (
-    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+    <p
+      role="alert"
+      className="rounded-xl bg-enamel px-3 py-1 text-sm font-semibold text-[#a11d1d]"
+    >
       {failed}
     </p>
   ) : null;
@@ -96,8 +101,8 @@ export function CookOff({
   if (!started) {
     return (
       // Pinned like the vote buttons, so starting never needs a scroll.
-      <div className="sticky bottom-0 z-10 flex w-full max-w-md flex-col items-center gap-2 bg-zinc-50/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur dark:bg-black/95">
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">{summary}</p>
+      <div className="sticky bottom-0 z-10 flex w-full max-w-md flex-col items-center gap-2 bg-cobalt px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <p className="text-center text-base">{summary}</p>
         <fieldset className="flex w-full gap-2">
           <legend className="sr-only">Cooking time</legend>
           {TIMER_CHOICES.map((choice) => (
@@ -106,10 +111,10 @@ export function CookOff({
               type="button"
               aria-pressed={minutes === choice}
               onClick={() => setMinutes(choice)}
-              className={`min-h-11 flex-1 rounded-full border text-sm font-medium ${
+              className={`min-h-11 flex-1 rounded-xl border-2 text-base font-semibold ${
                 minutes === choice
-                  ? "border-amber-400 text-amber-600 dark:text-amber-400"
-                  : "border-zinc-300 dark:border-zinc-700"
+                  ? "border-enamel bg-enamel text-navy"
+                  : "border-mist/60"
               }`}
             >
               {choice} min
@@ -122,7 +127,7 @@ export function CookOff({
           onClick={() =>
             run(() => startTimer(minutes), "The timer didn't start. Try again.")
           }
-          className={PRIMARY}
+          className={`${BUTTER} w-full`}
         >
           Start cooking
         </button>
@@ -135,35 +140,35 @@ export function CookOff({
   return (
     <div
       ref={panel}
-      className="flex w-full max-w-md flex-col items-center gap-3"
+      className="flex w-full max-w-md flex-col items-center gap-4"
     >
       {judging ? (
-        <h2 className="text-xl font-semibold">Time to judge</h2>
+        <h2 className="text-4xl font-bold text-butter">Time to judge</h2>
       ) : round.started_at ? (
-        <p className="text-3xl font-semibold tabular-nums" role="timer">
-          {left ?? "Time's up!"}
+        <p className="text-8xl font-bold text-butter" role="timer">
+          {left ?? <span className="text-5xl">Time's up!</span>}
         </p>
       ) : null}
 
       {judging ? (
         <>
           {theirs ? (
-            <div className="w-full max-w-xs">
+            <div className="w-48">
               <DishPhoto dish={theirs} name={partner.name} />
             </div>
           ) : null}
           {scored ? (
-            <p className="text-sm">
+            <p className="text-center text-base">
               Score sent. Waiting for {partner.name} to score yours.
             </p>
           ) : theirs ? (
-            <>
-              <p className="text-sm font-medium">Rate {partner.name}'s dish</p>
+            <div className="on-enamel flex w-full flex-col gap-2 rounded-3xl bg-enamel p-4 text-navy">
+              <p className="text-lg font-bold">Rate {partner.name}'s dish</p>
               {CRITERIA.map((c) => (
-                <label key={c.key} className="flex w-full flex-col text-sm">
+                <label key={c.key} className="flex w-full flex-col text-base">
                   <span className="flex justify-between">
                     {c.label}
-                    <span className="font-semibold">{scores[c.key]}</span>
+                    <span className="text-xl font-bold">{scores[c.key]}</span>
                   </span>
                   <input
                     type="range"
@@ -173,7 +178,7 @@ export function CookOff({
                     onChange={(e) =>
                       setScores({ ...scores, [c.key]: Number(e.target.value) })
                     }
-                    className="h-11 w-full accent-amber-500"
+                    className="h-11 w-full accent-cobalt"
                   />
                 </label>
               ))}
@@ -186,21 +191,39 @@ export function CookOff({
                     "Your score didn't send. Try again.",
                   )
                 }
-                className={PRIMARY}
+                className={BUTTER}
               >
                 Send score
               </button>
-            </>
+            </div>
           ) : null}
         </>
       ) : (
         <>
           {mine ? (
-            <div className="w-40">
+            <div className="w-64">
               <DishPhoto dish={mine} name="you" />
             </div>
-          ) : null}
-          <p className="text-sm text-zinc-600 dark:text-zinc-300">
+          ) : (
+            // The plate waiting to be filled.
+            <ul
+              aria-hidden="true"
+              className="flex size-64 flex-wrap content-center items-center justify-center gap-2 rounded-full border-8 border-navy bg-enamel p-6"
+            >
+              {ingredients.map((ingredient) => (
+                <li key={ingredient.id}>
+                  <IngredientIcon
+                    className={{ emoji: "text-6xl", sprite: "size-20" }}
+                    ingredient={ingredient}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-center text-lg font-bold">
+            Cook with: {cookWith.slice(0, -1).join(", ")} and {cookWith.at(-1)}
+          </p>
+          <p className="text-center text-sm text-mist">
             {mine
               ? `Your photo is in. Waiting for ${partner.name}.`
               : theirs
@@ -208,8 +231,9 @@ export function CookOff({
                 : "Add a photo of your dish when you're plated."}
           </p>
           <label
-            className={`${mine ? QUIET : PRIMARY} cursor-pointer focus-within:outline-2`}
+            className={`${mine ? ENAMEL : BUTTER} w-full cursor-pointer gap-2 focus-within:outline-3`}
           >
+            <CameraIcon />
             {busy ? "Uploading…" : mine ? "Retake photo" : "Add dish photo"}
             <input
               type="file"

@@ -1,8 +1,11 @@
 import { DishPhoto } from "@/components/dish-photo";
 import type { Dish } from "@/components/use-dishes";
-import { winner } from "@/lib/kitchen/cookoff";
+import { CRITERIA, winner } from "@/lib/kitchen/cookoff";
 
-/** The last cook-off: who won, with both dishes. */
+export const resultsReady = (dishes: Dish[]): boolean =>
+  dishes.length >= 2 && dishes.every((d) => d.total !== null);
+
+/** The last cook-off: who won, both dishes and how each was scored. */
 export function Results({
   dishes,
   me,
@@ -12,29 +15,62 @@ export function Results({
   me: string;
   partnerName: string;
 }) {
-  if (dishes.length < 2 || dishes.some((d) => d.total === null)) return null;
+  if (!resultsReady(dishes)) return null;
   const won = winner(dishes.map((d) => ({ cookId: d.cookId, total: d.total })));
   const name = (id: string) => (id === me ? "You" : partnerName);
+  // Winner first.
+  const ordered = [...dishes].sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
   return (
-    <div className="flex w-full max-w-xs flex-col items-center gap-2">
-      <h2 className="text-xl font-semibold">
-        {won ? `${name(won)} won! 🏆` : "It's a tie!"}
+    <div className="flex w-full flex-col items-center gap-4">
+      <h2 className="text-4xl font-bold text-butter">
+        {won ? `${name(won)} won!` : "It's a tie!"}
       </h2>
-      <div className="grid w-full grid-cols-2 gap-2">
-        {dishes.map((dish) => (
-          <figure
-            key={dish.id}
-            className={`rounded-2xl border p-1 ${
-              dish.cookId === won ? "border-amber-400" : "border-transparent"
-            }`}
-          >
-            <DishPhoto dish={dish} name={name(dish.cookId)} />
-            <figcaption className="mt-1 text-sm">
-              {name(dish.cookId)}: <strong>{dish.total}</strong> / 30
+      <div className="grid w-full grid-cols-2 gap-3">
+        {ordered.map((dish) => (
+          <figure key={dish.id} className="flex flex-col items-center gap-2">
+            <DishPhoto
+              dish={dish}
+              name={name(dish.cookId)}
+              won={dish.cookId === won}
+            />
+            <figcaption className="flex flex-col items-center">
+              <span className="text-base font-bold">{name(dish.cookId)}</span>
+              <span className="text-mist">
+                <strong className="text-5xl font-bold text-enamel">
+                  {dish.total}
+                </strong>{" "}
+                / 30
+              </span>
             </figcaption>
           </figure>
         ))}
       </div>
+      <table className="w-full overflow-hidden rounded-3xl bg-enamel text-navy">
+        <thead>
+          <tr className="text-sm text-slate">
+            <td />
+            {ordered.map((dish) => (
+              <th key={dish.id} scope="col" className="w-20 pt-3 pb-1">
+                {name(dish.cookId)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {CRITERIA.map((c) => (
+            <tr key={c.key} className="border-t border-navy/15">
+              <th scope="row" className="px-4 py-3 text-left font-medium">
+                {c.label}
+              </th>
+              {ordered.map((dish) => (
+                <td key={dish.id} className="text-center text-xl font-bold">
+                  {dish.scores?.[c.key]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

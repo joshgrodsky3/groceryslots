@@ -18,10 +18,8 @@ function CookChip({ cook, note }: { cook: Cook; note: string }) {
         {cook.avatar ?? NO_AVATAR}
       </span>
       <span className="flex min-w-0 flex-col text-left">
-        <span className="truncate text-sm font-semibold">{cook.name}</span>
-        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-          {note}
-        </span>
+        <span className="truncate text-sm font-bold">{cook.name}</span>
+        <span className="text-xs text-mist">{note}</span>
       </span>
     </span>
   );
@@ -34,23 +32,20 @@ export function KitchenBar({ kitchen }: { kitchen: KitchenView }) {
     // The page tightens its header when this is on screen.
     <div className="flex w-full max-w-md flex-col" data-kitchen>
       <button
-        className="flex w-full flex-col gap-1 rounded-2xl border border-amber-400/80 p-2 shadow-[0_0_24px_-10px] shadow-amber-400/70 focus-visible:outline-2 focus-visible:outline-amber-500"
+        className="flex w-full flex-col gap-1 rounded-2xl bg-navy p-2"
         // The kitchen panel follows this query parameter.
         onClick={() => window.history.replaceState(null, "", "?kitchen=open")}
         type="button"
       >
-        <span className="text-xs font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">
+        <span className="text-sm font-semibold text-butter">
           Kitchen: {name}
         </span>
         <span className="flex w-full items-center gap-2">
           <CookChip cook={you} note="you" />
-          <span aria-hidden="true" className="font-black italic text-amber-500">
-            VS
-          </span>
           {partner ? (
             <CookChip
               cook={partner}
-              note={partnerHere ? "🟢 here now" : "⚪ not here"}
+              note={partnerHere ? "here now" : "not here"}
             />
           ) : (
             <span className="flex-1 text-sm font-semibold">+ Invite</span>

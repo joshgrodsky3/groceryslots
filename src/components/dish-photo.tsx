@@ -1,17 +1,23 @@
 import type { Dish } from "@/components/use-dishes";
 
-export function DishPhoto({ dish, name }: { dish: Dish; name: string }) {
-  if (!dish.photo) {
-    return (
-      <div className="aspect-square w-full rounded-xl bg-zinc-200 dark:bg-zinc-800" />
-    );
-  }
+/** A dish on its plate; the winner's rim is butter. */
+export function DishPhoto({
+  dish,
+  name,
+  won = false,
+}: {
+  dish: Dish;
+  name: string;
+  won?: boolean;
+}) {
+  const rim = `aspect-square w-full rounded-full border-8 bg-enamel ${won ? "border-butter" : "border-navy"}`;
+  if (!dish.photo) return <div className={rim} />;
   return (
     // A signed, short-lived URL: nothing for next/image to optimise.
     // biome-ignore lint/performance/noImgElement: see above
     <img
       alt={`Dish by ${name}`}
-      className="aspect-square w-full rounded-xl object-cover"
+      className={`${rim} object-cover`}
       src={dish.photo}
     />
   );

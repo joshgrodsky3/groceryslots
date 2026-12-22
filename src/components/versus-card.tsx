@@ -14,9 +14,9 @@ const MESSAGE = "Cook against me in Grocery Slots:";
 /** How often an open panel checks whether the partner has arrived. */
 const POLL_MS = 4000;
 
-/** A reel window: amber frame, soft glow. */
+/** A cook's enamel tile. */
 const WINDOW =
-  "flex h-40 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-amber-400 bg-white px-2 shadow-[0_0_24px_-6px,inset_0_10px_18px_-14px_rgb(0_0_0/0.5),inset_0_-10px_18px_-14px_rgb(0_0_0/0.5)] shadow-amber-400/70 dark:bg-zinc-900";
+  "flex h-40 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-3xl border-4 border-navy bg-enamel px-2";
 
 export function VersusCard({
   kitchenId,
@@ -79,13 +79,13 @@ export function VersusCard({
 
   return (
     <>
-      <h3 className="text-2xl font-semibold break-words">{kitchenName}</h3>
+      <h3 className="text-2xl font-bold break-words">{kitchenName}</h3>
       <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2">
         <div className={WINDOW}>
           <button
             aria-expanded={picking}
             aria-label="Change your avatar"
-            className="rounded-full text-6xl leading-none focus-visible:outline-2 focus-visible:outline-amber-500"
+            className="rounded-full text-6xl leading-none"
             onClick={() => setPicking((value) => !value)}
             type="button"
           >
@@ -94,9 +94,7 @@ export function VersusCard({
           <CookName name={you.name} note="you · tap to change" />
         </div>
 
-        <span className="text-xl font-black text-amber-500 italic drop-shadow-[0_0_8px_rgb(251_191_36/0.8)]">
-          VS
-        </span>
+        <span className="text-xl font-bold text-slate">VS</span>
 
         {partner ? (
           <PartnerSlot
@@ -108,13 +106,13 @@ export function VersusCard({
         ) : (
           <button
             aria-label="Invite your partner"
-            className={`${WINDOW} border-dashed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500`}
+            className={`${WINDOW} border-dashed`}
             onClick={invite}
             type="button"
           >
             <span
               aria-hidden="true"
-              className="text-6xl font-light leading-none text-amber-500"
+              className="text-6xl font-normal leading-none text-cobalt"
             >
               +
             </span>
@@ -137,11 +135,7 @@ function CookName({ name, note }: { name: string; note?: string }) {
   return (
     <span className="flex w-full flex-col">
       <span className="truncate font-semibold">{name}</span>
-      {note ? (
-        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-          {note}
-        </span>
-      ) : null}
+      {note ? <span className="text-xs text-slate">{note}</span> : null}
     </span>
   );
 }

@@ -3,12 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Round, Vote } from "@/lib/spin/round";
 import { BUTTON_NAMES } from "@/lib/spin/types";
-
-const BUTTON =
-  "inline-flex h-12 flex-1 items-center justify-center rounded-full border text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:cursor-not-allowed";
-const IDLE =
-  "border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-900";
-const CHOSEN = "border-amber-400 bg-amber-400 text-zinc-950";
+import { BUTTER, ENAMEL, TEXT_LINK } from "@/lib/ui";
 
 const LABEL: Record<Vote, string> = { keep: "Keep", reroll: "Re-roll" };
 
@@ -72,10 +67,10 @@ export function RoundVote({
 
   return (
     // Stays at the bottom of the screen, so voting never needs a scroll.
-    <div className="sticky bottom-0 z-10 flex w-full max-w-md flex-col items-center gap-2 bg-zinc-50/95 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur dark:bg-black/95">
+    <div className="sticky bottom-0 z-10 flex w-full max-w-md flex-col items-center gap-2 bg-cobalt px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <p
         aria-live="polite"
-        className="flex min-h-5 items-center text-center text-sm text-zinc-600 dark:text-zinc-300"
+        className="flex min-h-5 items-center text-center text-base"
       >
         {message}
       </p>
@@ -88,7 +83,7 @@ export function RoundVote({
               aria-pressed={mine === choice}
               disabled={!!mine && !(stuck && choice === "reroll")}
               onClick={() => onVote(choice)}
-              className={`${BUTTON} ${mine === choice ? CHOSEN : IDLE}`}
+              className={`${mine === choice ? BUTTER : ENAMEL} flex-1`}
             >
               {LABEL[choice]}
             </button>
@@ -100,7 +95,7 @@ export function RoundVote({
         <button
           type="button"
           onClick={() => (armed ? onNewRound() : setArmed(true))}
-          className={`${BUTTON} ${IDLE} w-full flex-none`}
+          className={voting ? TEXT_LINK : `${BUTTER} w-full`}
         >
           {armed
             ? partner

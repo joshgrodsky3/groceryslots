@@ -10,6 +10,7 @@ export type Dish = {
   photo: string | null;
   /** The score it got; hidden by the database until both have scored. */
   total: number | null;
+  scores: Scores | null;
 };
 
 export type Dishes = {
@@ -78,6 +79,7 @@ export function useDishes(
           photo:
             signed?.find((s) => s.path === dish.photo_path)?.signedUrl ?? null,
           total: vote ? total(vote) : null,
+          scores: vote ?? null,
         };
       }),
     };

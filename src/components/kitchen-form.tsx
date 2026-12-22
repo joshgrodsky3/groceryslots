@@ -9,11 +9,12 @@ import {
 import { AvatarField } from "@/components/avatar-picker";
 import { AVATARS } from "@/lib/kitchen/avatar";
 import { MAX_NAME_LENGTH } from "@/lib/kitchen/validate";
+import { BUTTER } from "@/lib/ui";
 
 const INITIAL: KitchenFormState = { error: null };
 
 const INPUT =
-  "h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-base text-zinc-950 focus-visible:outline-2 focus-visible:outline-amber-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50";
+  "h-12 w-full rounded-xl border-2 border-navy/40 bg-white px-4 text-base text-navy";
 
 function Field({ name, label }: { name: string; label: string }) {
   // Controlled, so a failed submit doesn't clear what was typed.
@@ -51,15 +52,11 @@ export function KitchenForm({ code }: { code?: string }) {
         <Field label="Kitchen name" name="kitchen" />
       )}
       <AvatarField onChange={setAvatar} value={avatar} />
-      <button
-        className="h-12 rounded-full bg-amber-400 font-semibold text-zinc-950 shadow-[0_0_24px_-4px] shadow-amber-400/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-40"
-        disabled={pending}
-        type="submit"
-      >
+      <button className={BUTTER} disabled={pending} type="submit">
         {code ? "Join kitchen" : "Create kitchen"}
       </button>
       {state.error ? (
-        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+        <p className="text-sm font-semibold text-[#a11d1d]" role="alert">
           {state.error}
         </p>
       ) : null}

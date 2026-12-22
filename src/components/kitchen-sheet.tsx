@@ -10,12 +10,13 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { CloseIcon } from "@/components/icons";
 
 /** Lets the panel body know whether it is on screen. */
 export const SheetOpenContext = createContext(false);
 
 const TRIGGER =
-  "inline-flex min-h-11 items-center rounded-full border border-amber-400 px-6 text-sm font-semibold shadow-[0_0_18px_-4px] shadow-amber-400/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500";
+  "inline-flex min-h-11 items-center rounded-full border-2 border-mist/60 px-6 text-base font-semibold";
 
 function setOpen(open: boolean) {
   // Next keeps useSearchParams in sync with the native history API.
@@ -69,7 +70,7 @@ function Sheet({ children }: { children: ReactNode }) {
       </button>
       <dialog
         aria-label="Your kitchen"
-        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col justify-end bg-transparent p-0 text-zinc-950 backdrop:bg-transparent open:flex dark:text-zinc-50"
+        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col justify-end bg-transparent p-0 text-navy backdrop:bg-transparent open:flex"
         onCancel={(event) => {
           event.preventDefault();
           close();
@@ -83,14 +84,14 @@ function Sheet({ children }: { children: ReactNode }) {
         <motion.div
           animate={{ opacity: open ? 1 : 0 }}
           aria-hidden="true"
-          className="absolute inset-0 bg-black/60"
+          className="absolute inset-0 bg-navy/70"
           data-testid="kitchen-backdrop"
           initial={{ opacity: 0 }}
           onClick={close}
         />
         <motion.div
           animate={{ y: open ? 0 : "100%" }}
-          className="relative mx-auto max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border-x border-t border-amber-400/80 bg-zinc-50 px-4 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-[0_-8px_40px_-8px] shadow-amber-400/50 dark:bg-zinc-950"
+          className="on-enamel relative mx-auto max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border-x-8 border-t-8 border-navy bg-enamel px-4 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom))]"
           initial={{ y: "100%" }}
           onAnimationComplete={() => {
             if (!openRef.current) dialog.current?.close();
@@ -103,16 +104,14 @@ function Sheet({ children }: { children: ReactNode }) {
         >
           <div className="mb-4 flex items-center justify-between">
             <span aria-hidden="true" className="w-11" />
-            <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">
-              Your kitchen
-            </h2>
+            <h2 className="text-lg font-bold">Your kitchen</h2>
             <button
               aria-label="Close"
-              className="size-11 rounded-full border border-zinc-300 text-lg focus-visible:outline-2 focus-visible:outline-amber-500 dark:border-zinc-700"
+              className="flex size-11 items-center justify-center rounded-full border-2 border-navy"
               onClick={close}
               type="button"
             >
-              ✕
+              <CloseIcon />
             </button>
           </div>
           <div className="flex flex-col items-center gap-4 text-center">
