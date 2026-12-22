@@ -189,7 +189,7 @@ export function SlotMachine() {
   const primaryDisabled = spinning || (canRespin && allLocked);
 
   return (
-    <div className="flex w-full max-w-md flex-col items-center gap-3">
+    <div className="flex w-full max-w-md flex-1 flex-col items-center gap-3">
       <div className="flex min-h-11 w-full items-center justify-between gap-2">
         <p
           data-testid={TEST_IDS.respinsLeft}
@@ -220,7 +220,7 @@ export function SlotMachine() {
         className={
           showResults || judging
             ? "hidden"
-            : "on-enamel flex w-full divide-x divide-navy/15 overflow-hidden rounded-3xl bg-enamel text-navy"
+            : `on-enamel ${plateUp ? "" : "max-h-128 flex-1"} flex w-full divide-x divide-navy/15 overflow-hidden rounded-3xl bg-enamel text-navy`
         }
       >
         {REEL_KEYS.map((reel, index) => (
@@ -253,7 +253,8 @@ export function SlotMachine() {
         {spinning ? "Spinning…" : landed ? cookWithText(state.reels) : ""}
       </p>
 
-      <div className="flex w-full flex-col items-center gap-1">
+      {/* Actions sit at the bottom of the screen, under your thumb. */}
+      <div className="mt-auto flex w-full flex-col items-center gap-1">
         {showVote ? null : (
           <>
             <button
