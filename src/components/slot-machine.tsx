@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
+import { endRound, lockReel, spinRound } from "@/app/actions/round";
 import { spin } from "@/app/actions/spin";
 import { Reel } from "@/components/reel";
+import { useSharedRound } from "@/components/use-shared-round";
 import { createFeedback } from "@/lib/spin/feedback";
 import { gameReducer, initialGameState, lockedIds } from "@/lib/spin/game";
 import {
@@ -37,6 +39,7 @@ export function SlotMachine() {
   // Synchronous guard so a double click cannot start two spins before React re-renders.
   const inFlight = useRef(false);
   const previousPhase = useRef(state.phase);
+  const { shared, move } = useSharedRound(dispatch, state.phase === "spinning");
 
   useEffect(() => {
     setMuted(feedback.isMuted());
@@ -66,6 +69,11 @@ export function SlotMachine() {
     feedback.pull();
     dispatch({ type: "spin_started" });
     try {
+      if (shared) {
+        const error = await move(spinRound);
+        if (error) dispatch({ type: "spin_failed", error });
+        return;
+      }
       const response = await spin(request);
       if (response.ok) {
         dispatch({ type: "spin_resolved", reels: response.reels });
@@ -87,8 +95,19 @@ export function SlotMachine() {
     dispatch({ type: "reel_landed", index });
   }
 
-  function newRound() {
-    dispatch({ type: "new_round" });
+  async function newRound() {
+    if (!shared) {
+      dispatch({ type: "new_round" });
+      return;
+    }
+    const error = await move(endRound);
+    if (error) dispatch({ type: "spin_failed", error });
+  }
+
+  function toggleLock(index: number) {
+    dispatch({ type: "toggle_lock", index });
+    // A failed save is corrected by the next check of the kitchen's round.
+    if (shared) void move(() => lockReel(index, !state.locked[index]));
   }
 
   function toggleMute() {
@@ -140,13 +159,19 @@ export function SlotMachine() {
                 spinMs={SPIN_MS[index]}
                 locked={state.locked[index]}
                 canLock={canRespin}
-                onToggleLock={() => dispatch({ type: "toggle_lock", index })}
+                onToggleLock={() => toggleLock(index)}
                 onLanded={() => handleLanded(index)}
               />
             </li>
           ))}
         </ul>
       </div>
+
+      {shared ? (
+        <p className="-mb-3 text-xs font-medium uppercase tracking-widest text-amber-600 dark:text-amber-400">
+          Shared kitchen spins
+        </p>
+      ) : null}
 
       {/* Fixed-height rows so the primary button stays put across idle, spinning and landed. */}
       <div className="flex w-full flex-col items-center gap-3">

@@ -2,23 +2,17 @@
 
 import { FIXTURE_POOL } from "@/lib/spin/fixture";
 import { pickReels } from "@/lib/spin/pick";
+import { loadPool } from "@/lib/spin/pool";
 import type {
   Ingredient,
   LockedIds,
   SpinRequest,
   SpinResponse,
 } from "@/lib/spin/types";
-import { createPublicClient } from "@/lib/supabase/public";
 
 const INVALID = "Invalid spin request.";
 const NOT_CONNECTED = "The ingredient database isn't connected yet.";
 const LOAD_FAILED = "Couldn't load ingredients. Try again.";
-
-/** How long a loaded ingredient pool is reused before querying again. */
-const POOL_TTL_MS = 5 * 60 * 1000;
-
-/** Module-level cache of the database pool. Never used in fixture mode. */
-let poolCache: { pool: Ingredient[]; expiresAt: number } | null = null;
 
 function isLockedId(value: unknown): value is number | null {
   return (
@@ -33,24 +27,6 @@ function parseLocked(request: unknown): LockedIds | null {
   if (!Array.isArray(locked) || locked.length !== 3) return null;
   if (!locked.every(isLockedId)) return null;
   return [locked[0], locked[1], locked[2]];
-}
-
-async function loadPool(): Promise<Ingredient[] | null> {
-  const cached = poolCache;
-  if (cached && Date.now() < cached.expiresAt) {
-    return cached.pool;
-  }
-
-  const { data, error } = await createPublicClient()
-    .from("ingredients")
-    .select("id, name, category, aisle, difficulty, emoji, price_band");
-  if (error || !data || data.length === 0) {
-    return null;
-  }
-
-  const pool = data as Ingredient[];
-  poolCache = { pool, expiresAt: Date.now() + POOL_TTL_MS };
-  return pool;
 }
 
 export async function spin(request: SpinRequest): Promise<SpinResponse> {

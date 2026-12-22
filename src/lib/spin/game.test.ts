@@ -276,3 +276,42 @@ describe("lockedIds", () => {
     expect(lockedIds(locked)).toEqual([null, 2, null]);
   });
 });
+
+describe("sync", () => {
+  const reel = (id: number) => ({
+    reel: "produce" as const,
+    ingredient: {
+      id,
+      name: `Item ${id}`,
+      category: "produce" as const,
+      aisle: "Produce",
+      difficulty: 1,
+      emoji: null,
+      price_band: "cheap" as const,
+    },
+    strip: [],
+  });
+  const sync = (
+    ids: [number, number, number],
+    spins: boolean,
+  ): Parameters<typeof gameReducer>[1] => ({
+    type: "sync",
+    reels: [reel(ids[0]), reel(ids[1]), reel(ids[2])],
+    locked: [false, false, false],
+    respinsLeft: 2,
+    spinning: [spins, spins, spins],
+  });
+
+  it("scrolls the reels for the other cook's pull", () => {
+    const state = gameReducer(initialGameState, sync([1, 2, 3], true));
+    expect(state.phase).toBe("spinning");
+    expect(state.spinningReels).toEqual([true, true, true]);
+  });
+
+  it("keeps reel objects when only the locks changed", () => {
+    const first = gameReducer(initialGameState, sync([1, 2, 3], true));
+    const next = gameReducer(first, sync([1, 2, 3], false));
+    expect(next.phase).toBe("landed");
+    expect(next.reels[0]).toBe(first.reels[0]);
+  });
+});

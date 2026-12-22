@@ -26,7 +26,16 @@ export type GameAction =
   | { type: "spin_failed"; error: string }
   | { type: "reel_landed"; index: number }
   | { type: "toggle_lock"; index: number }
-  | { type: "new_round" };
+  | { type: "new_round" }
+  /** The kitchen's round, as either cook last changed it. */
+  | {
+      type: "sync";
+      reels: Triple<ReelResult>;
+      locked: Triple<boolean>;
+      respinsLeft: number;
+      /** Reels to scroll; all false when only the locks changed. */
+      spinning: Triple<boolean>;
+    };
 
 export const initialGameState: GameState = {
   phase: "idle",
@@ -132,6 +141,28 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case "new_round":
       return initialGameState;
+
+    case "sync": {
+      const spinning = action.spinning.some(Boolean);
+      return {
+        ...state,
+        // A reel that isn't scrolling keeps its object, so it doesn't re-animate.
+        reels: mapTriple(action.reels, (fresh, index) => {
+          const previous = state.reels[index];
+          return !action.spinning[index] &&
+            previous?.ingredient.id === fresh.ingredient.id
+            ? previous
+            : fresh;
+        }),
+        locked: action.locked,
+        respinsLeft: action.respinsLeft,
+        spinningReels: action.spinning,
+        landedCount: 0,
+        awaiting: false,
+        phase: spinning ? "spinning" : "landed",
+        error: null,
+      };
+    }
   }
 }
 
