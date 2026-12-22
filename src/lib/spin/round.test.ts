@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canToggleLock, isVoting, type Round } from "@/lib/spin/round";
+import { canToggleLock, isVoting, type Round, wasKept } from "@/lib/spin/round";
 
 const round = (over: Partial<Round> = {}): Round => ({
   id: "r",
@@ -45,5 +45,16 @@ describe("canToggleLock", () => {
 
   it("stops after you vote", () => {
     expect(canToggleLock(round({ votes: { a: "keep" } }), "a", 1)).toBe(false);
+  });
+});
+
+describe("wasKept", () => {
+  it("counts finished rounds, not scrapped ones", () => {
+    const done = (over: Partial<Round>) => round({ status: "done", ...over });
+    expect(wasKept(done({ respins_left: 0 }), 2)).toBe(true);
+    expect(wasKept(done({ votes: { a: "keep", b: "reroll" } }), 2)).toBe(true);
+    expect(wasKept(done({ votes: { a: "keep" } }), 2)).toBe(false);
+    expect(wasKept(done({}), 2)).toBe(false);
+    expect(wasKept(round({ respins_left: 0 }), 2)).toBe(false);
   });
 });

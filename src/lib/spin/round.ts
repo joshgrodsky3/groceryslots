@@ -50,3 +50,13 @@ export function canToggleLock(round: Round, me: string, reel: number): boolean {
     (by, i) => by === me && round.locked_at[i] !== round.respins_left,
   );
 }
+
+/** A cleared round that was actually settled on, not scrapped mid-vote. */
+export function wasKept(round: Round, cooks: number): boolean {
+  if (round.status !== "done") return false;
+  const votes = Object.values(round.votes);
+  return (
+    round.respins_left === 0 ||
+    (votes.length >= cooks && votes.includes("keep"))
+  );
+}

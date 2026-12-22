@@ -27,19 +27,14 @@ function CookChip({ cook, note }: { cook: Cook; note: string }) {
   );
 }
 
-/** Always on screen in a kitchen: which one, who's in it and what just happened. */
-export function KitchenBar({
-  kitchen,
-  activity,
-}: {
-  kitchen: KitchenView;
-  activity: string;
-}) {
+/** Always on screen in a kitchen: which one and who's in it. */
+export function KitchenBar({ kitchen }: { kitchen: KitchenView }) {
   const { name, you, partner, partnerHere } = kitchen;
   return (
-    <div className="flex w-full max-w-md flex-col gap-2">
+    // The page tightens its header when this is on screen.
+    <div className="flex w-full max-w-md flex-col" data-kitchen>
       <button
-        className="flex w-full flex-col gap-2 rounded-2xl border border-amber-400/80 p-3 shadow-[0_0_24px_-10px] shadow-amber-400/70 focus-visible:outline-2 focus-visible:outline-amber-500"
+        className="flex w-full flex-col gap-1 rounded-2xl border border-amber-400/80 p-2 shadow-[0_0_24px_-10px] shadow-amber-400/70 focus-visible:outline-2 focus-visible:outline-amber-500"
         // The kitchen panel follows this query parameter.
         onClick={() => window.history.replaceState(null, "", "?kitchen=open")}
         type="button"
@@ -62,9 +57,6 @@ export function KitchenBar({
           )}
         </span>
       </button>
-      <p aria-live="polite" className="min-h-6 text-sm font-medium">
-        {activity}
-      </p>
     </div>
   );
 }

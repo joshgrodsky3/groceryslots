@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { Round, Vote } from "@/lib/spin/round";
 import { BUTTON_NAMES } from "@/lib/spin/types";
 
@@ -29,6 +30,13 @@ export function RoundVote({
   onVote: (vote: Vote) => void;
   onNewRound: () => void;
 }) {
+  // Clearing a round takes two taps.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
   const mine = round.votes[me];
   const theirs = partner ? round.votes[partner.id] : undefined;
   // Both asked to re-roll but it didn't happen (a dropped request): let either retry.
@@ -53,10 +61,11 @@ export function RoundVote({
   }
 
   return (
-    <div className="flex w-full max-w-xs flex-col items-center gap-3">
+    // Stays at the bottom of the screen, so voting never needs a scroll.
+    <div className="sticky bottom-0 z-10 flex w-full max-w-md flex-col items-center gap-2 bg-zinc-50/95 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur dark:bg-black/95">
       <p
         aria-live="polite"
-        className="flex min-h-10 items-center text-center text-sm text-zinc-600 dark:text-zinc-300"
+        className="flex min-h-5 items-center text-center text-sm text-zinc-600 dark:text-zinc-300"
       >
         {message}
       </p>
@@ -80,10 +89,14 @@ export function RoundVote({
       {!voting || !partnerHere ? (
         <button
           type="button"
-          onClick={onNewRound}
+          onClick={() => (armed ? onNewRound() : setArmed(true))}
           className={`${BUTTON} ${IDLE} w-full flex-none`}
         >
-          {BUTTON_NAMES.newRound}
+          {armed
+            ? partner
+              ? "Tap again to clear it for both"
+              : "Tap again to clear"
+            : BUTTON_NAMES.newRound}
         </button>
       ) : null}
     </div>

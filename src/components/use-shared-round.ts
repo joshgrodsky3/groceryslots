@@ -12,6 +12,7 @@ import {
   type Round,
   type RoundResponse,
   spinKey,
+  wasKept,
 } from "@/lib/spin/round";
 import type { Ingredient } from "@/lib/spin/types";
 import { createClient } from "@/lib/supabase/client";
@@ -39,7 +40,11 @@ export function useSharedRound(
   const partnerName = useRef("Your partner");
   const send = useRef<(move: Move) => void>(() => {});
   const pool = useRef<Ingredient[] | null>(null);
+  /** Ingredient names of the last round the kitchen settled on. */
+  const [lastMeal, setLastMeal] = useState<string[]>([]);
   const shown = useRef<Round | null>(null);
+  /** Set after the first look, so opening the page doesn't replay a spin. */
+  const seen = useRef(false);
   const busyRef = useRef(busy);
   /** Bumped by every local move, so an older poll result is thrown away. */
   const version = useRef(0);
@@ -53,6 +58,8 @@ export function useSharedRound(
     /** `force` settles our own move even if the round looks unchanged. */
     (round: Round | null, force = false) => {
       const before = shown.current;
+      const first = !seen.current && !force;
+      seen.current = true;
       if (!round) {
         shown.current = null;
         setRound(null);
@@ -74,7 +81,7 @@ export function useSharedRound(
       }
       shown.current = round;
       const locked = round.locked_reels;
-      const spins = (i: number) => spun && !(before && locked[i]);
+      const spins = (i: number) => !first && spun && !(before && locked[i]);
       dispatch({
         type: "sync",
         reels: pickReels(pool.current, round.ingredient_ids),
@@ -99,7 +106,9 @@ export function useSharedRound(
       if (joined?.id === kitchenId) return;
       joined?.leave();
       shown.current = null;
+      seen.current = false;
       setRound(null);
+      setLastMeal([]);
       dispatch({ type: "new_round" });
       setActivity("");
       setHere([]);
@@ -192,11 +201,17 @@ export function useSharedRound(
         .select(ROUND_COLUMNS)
         .eq("kitchen_id", kitchenId)
         .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .limit(5);
       if (error || stopped) return;
       const stale = started !== version.current || moving.current;
-      if (!stale && !busyRef.current) show(activeRound(data as Round | null));
+      if (stale || busyRef.current) return;
+      const recent = (data ?? []) as Round[];
+      const kept = recent.find((r) => wasKept(r, cooks.length));
+      const names = (kept?.ingredient_ids ?? []).flatMap(
+        (id) => pool.current?.find((item) => item.id === id)?.name ?? [],
+      );
+      setLastMeal((old) => (String(old) === String(names) ? old : names));
+      show(activeRound(recent[0] ?? null));
     }
 
     let running = false;
@@ -250,6 +265,7 @@ export function useSharedRound(
       partnerHere: !!kitchen.partner && here.includes(kitchen.partner.id),
     },
     activity,
+    lastMeal,
     round,
     announce,
     move,
