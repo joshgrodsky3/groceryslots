@@ -28,6 +28,8 @@ export function useSharedRound(
   dispatch: Dispatch<GameAction>,
   /** True while reels are scrolling; updates wait until they stop. */
   busy: boolean,
+  /** False while this cook plays solo: the kitchen is left alone. */
+  enabled: boolean,
 ) {
   const [kitchen, setKitchen] = useState<Omit<
     KitchenView,
@@ -45,6 +47,7 @@ export function useSharedRound(
   /** Set after the first look, so opening the page doesn't replay a spin. */
   const seen = useRef(false);
   const busyRef = useRef(busy);
+  const enabledRef = useRef(enabled);
   /** Bumped by every local move, so an older poll result is thrown away. */
   const version = useRef(0);
   const moving = useRef(false);
@@ -52,10 +55,15 @@ export function useSharedRound(
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
+  useEffect(() => {
+    enabledRef.current = enabled;
+  }, [enabled]);
 
   const show = useCallback(
     /** `force` settles our own move even if the round looks unchanged. */
     (round: Round | null, force = false) => {
+      // A move that was still on its way when this cook went solo.
+      if (!enabledRef.current) return;
       const before = shown.current;
       const first = !seen.current && !force;
       seen.current = true;
@@ -94,16 +102,16 @@ export function useSharedRound(
 
   useEffect(() => {
     // No database configured (e2e runs on the spin fixture).
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
+    if (!enabled || !process.env.NEXT_PUBLIC_SUPABASE_URL) return;
     const supabase = createClient();
     let stopped = false;
     let timer = 0;
     let joined: { id: string; leave: () => void } | null = null;
 
-    /** Live presence and "who did what". The round itself comes from polling. */
-    function listen(kitchenId: string, userId: string) {
-      if (joined?.id === kitchenId) return;
+    /** Takes the last kitchen's round off the machine. */
+    function clear() {
       joined?.leave();
+      joined = null;
       shown.current = null;
       seen.current = false;
       setRound(null);
@@ -111,6 +119,12 @@ export function useSharedRound(
       dispatch({ type: "new_round" });
       setActivity("");
       setHere([]);
+    }
+
+    /** Live presence and "who did what". The round itself comes from polling. */
+    function listen(kitchenId: string, userId: string) {
+      if (joined?.id === kitchenId) return;
+      clear();
       const channel = supabase.channel(`kitchen:${kitchenId}`, {
         config: { presence: { key: userId } },
       });
@@ -146,14 +160,22 @@ export function useSharedRound(
       if (!session) return;
       const userId = session.user.id;
 
-      const { data: membership } = await supabase
+      const { data: membership, error: lost } = await supabase
         .from("kitchen_members")
         .select("kitchen_id, kitchens(name)")
         .eq("user_id", userId)
         .order("joined_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (!membership || stopped) return;
+      if (stopped || lost) return;
+      if (!membership) {
+        // Left the kitchen, here or on another device.
+        if (joined) {
+          clear();
+          setKitchen(null);
+        }
+        return;
+      }
       const kitchenId = membership.kitchen_id as string;
 
       const { data: rows } = await supabase
@@ -225,9 +247,11 @@ export function useSharedRound(
     return () => {
       stopped = true;
       window.clearTimeout(timer);
-      joined?.leave();
+      // Going solo: hand back an empty machine.
+      if (joined) clear();
+      setKitchen(null);
     };
-  }, [show, dispatch]);
+  }, [show, dispatch, enabled]);
 
   /** Records your own move and tells the partner. */
   const announce = useCallback((move: Move) => {

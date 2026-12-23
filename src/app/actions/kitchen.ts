@@ -107,3 +107,21 @@ export async function setAvatar(value: string): Promise<KitchenFormState> {
   refresh();
   return { error: null };
 }
+
+/** Leaves every kitchen, so an older one doesn't take its place. */
+export async function leaveKitchen(): Promise<KitchenFormState> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: FAILED };
+
+  const { error } = await supabase
+    .from("kitchen_members")
+    .delete()
+    .eq("user_id", user.id);
+  if (error) return { error: FAILED };
+
+  refresh();
+  return { error: null };
+}

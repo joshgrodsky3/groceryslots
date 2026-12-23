@@ -3,10 +3,12 @@
 import { motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState, useTransition } from "react";
-import { setAvatar } from "@/app/actions/kitchen";
+import { leaveKitchen, setAvatar } from "@/app/actions/kitchen";
 import { AvatarPicker } from "@/components/avatar-picker";
-import { SheetOpenContext } from "@/components/kitchen-sheet";
+import { SheetOpenContext, setOpen } from "@/components/kitchen-sheet";
 import { NO_AVATAR } from "@/lib/kitchen/avatar";
+import { setSolo, useSolo } from "@/lib/kitchen/solo";
+import { BUTTER } from "@/lib/ui";
 
 export type Cook = { id: string; name: string; avatar: string | null };
 
@@ -127,7 +129,67 @@ export function VersusCard({
       <p aria-live="polite" className="min-h-5 text-sm break-all">
         {status}
       </p>
+      <StepOut kitchenName={kitchenName} />
     </>
+  );
+}
+
+const QUIET = "min-h-11 px-4 text-sm underline underline-offset-4";
+
+/** Ways out: roll alone for a while, or leave the kitchen for good. */
+function StepOut({ kitchenName }: { kitchenName: string }) {
+  const solo = useSolo();
+  // Leaving takes two taps: only an invite link brings you back.
+  const [armed, setArmed] = useState(false);
+  const [error, setError] = useState("");
+  const [leaving, startLeaving] = useTransition();
+
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
+
+  function toggleSolo() {
+    setSolo(!solo);
+    setOpen(false);
+  }
+
+  function leave() {
+    if (!armed) {
+      setArmed(true);
+      return;
+    }
+    startLeaving(async () => {
+      const result = await leaveKitchen();
+      setArmed(false);
+      setError(result.error ?? "");
+      if (!result.error) setSolo(false);
+    });
+  }
+
+  return (
+    <div className="flex w-full flex-col items-center gap-2 border-t-2 border-navy/15 pt-4">
+      <button className={`${BUTTER} w-full`} onClick={toggleSolo} type="button">
+        {solo ? "Back to kitchen rounds" : "Play solo"}
+      </button>
+      <p className="text-sm text-slate">
+        {solo
+          ? `You're rolling solo. ${kitchenName} is still here.`
+          : "Roll as much as you like. Your kitchen stays here."}
+      </p>
+      <button
+        className={QUIET}
+        disabled={leaving}
+        onClick={leave}
+        type="button"
+      >
+        {armed ? "Tap again to leave for good" : "Leave kitchen"}
+      </button>
+      <p aria-live="polite" className="min-h-5 text-sm">
+        {armed ? "You'd need an invite link to come back." : error}
+      </p>
+    </div>
   );
 }
 

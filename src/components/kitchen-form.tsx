@@ -8,6 +8,7 @@ import {
 } from "@/app/actions/kitchen";
 import { AvatarField } from "@/components/avatar-picker";
 import { AVATARS } from "@/lib/kitchen/avatar";
+import { setSolo } from "@/lib/kitchen/solo";
 import { MAX_NAME_LENGTH } from "@/lib/kitchen/validate";
 import { BUTTER } from "@/lib/ui";
 
@@ -44,7 +45,12 @@ export function KitchenForm({ code }: { code?: string }) {
   const [avatar, setAvatar] = useState<string>(AVATARS[0]);
 
   return (
-    <form action={action} className="flex w-full max-w-xs flex-col gap-4">
+    <form
+      action={action}
+      className="flex w-full max-w-xs flex-col gap-4"
+      // A new kitchen is for playing in, even after an earlier solo spell.
+      onSubmit={() => setSolo(false)}
+    >
       <Field label="Your name" name="name" />
       {code ? (
         <input name="code" type="hidden" value={code} />
