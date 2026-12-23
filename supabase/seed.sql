@@ -1,4 +1,4 @@
--- Grocery Slots: seed ingredients (145 rows: 38 produce, 37 protein, 33 pantry, 37 wildcard)
+-- Grocery Slots: seed ingredients (140 rows: 37 produce, 34 protein, 32 pantry, 37 wildcard)
 -- Safe to re-run: existing names are skipped.
 
 insert into public.ingredients (name, category, aisle, difficulty, emoji, price_band) values
@@ -39,7 +39,6 @@ insert into public.ingredients (name, category, aisle, difficulty, emoji, price_
   ('Bacon', 'protein', 'Meat & Seafood', 2, '🥓', 'mid'),
   ('Canned black beans', 'protein', 'Pantry', 2, '🫘', 'cheap'),
   ('Salmon fillet', 'protein', 'Meat & Seafood', 2, '🐟', 'splurge'),
-  ('Frozen shrimp', 'protein', 'Frozen', 2, '🍤', 'mid'),
   ('Firm tofu', 'protein', 'International', 2, '🟨', 'cheap'),
   ('Italian sausage', 'protein', 'Meat & Seafood', 3, '🌭', 'mid'),
   ('Pork shoulder', 'protein', 'Meat & Seafood', 3, '🐖', 'mid'),
@@ -113,7 +112,6 @@ insert into public.ingredients (name, category, aisle, difficulty, emoji, price_
   ('Butternut squash', 'produce', 'Produce', 3, '🎃', 'mid'),
   ('Asparagus', 'produce', 'Produce', 2, '🌿', 'mid'),
   ('Green beans', 'produce', 'Produce', 1, '🫛', 'cheap'),
-  ('Fennel', 'produce', 'Produce', 3, '🌿', 'mid'),
   ('Poblano peppers', 'produce', 'Produce', 3, '🫑', 'mid'),
   ('Baby bok choy', 'produce', 'Produce', 2, '🥬', 'mid'),
   ('Radishes', 'produce', 'Produce', 1, '🌱', 'cheap'),
@@ -127,12 +125,9 @@ insert into public.ingredients (name, category, aisle, difficulty, emoji, price_
   ('Shrimp', 'protein', 'Meat & Seafood', 2, '🍤', 'mid'),
   ('Cod fillets', 'protein', 'Meat & Seafood', 3, '🐟', 'mid'),
   ('Canned tuna', 'protein', 'Canned Goods', 1, '🐟', 'cheap'),
-  ('Extra-firm tofu', 'protein', 'Refrigerated', 2, '🟨', 'cheap'),
-  ('Black beans', 'protein', 'Canned Goods', 1, '🫘', 'cheap'),
   ('Red lentils', 'protein', 'Dry Goods', 1, '🫘', 'cheap'),
   ('Hot dogs', 'protein', 'Meat & Seafood', 1, '🌭', 'cheap'),
   ('Chorizo', 'protein', 'Meat & Seafood', 2, '🌶️', 'mid'),
-  ('Black beans (dry)', 'pantry', 'Dry Goods', 2, '🫘', 'cheap'),
   ('Pearl barley', 'pantry', 'Dry Goods', 2, '🌾', 'cheap'),
   ('Polenta', 'pantry', 'Dry Goods', 2, '🌽', 'cheap'),
   ('Soy sauce', 'pantry', 'Pantry', 1, '🍶', 'cheap'),
