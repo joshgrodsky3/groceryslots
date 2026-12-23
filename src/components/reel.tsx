@@ -10,14 +10,15 @@ import {
 } from "react";
 import { LockIcon } from "@/components/icons";
 import { IngredientIcon } from "@/components/ingredient-icon";
+import { type StripItem, WAITING_FILLER } from "@/lib/spin/filler";
 import sprites from "@/lib/spin/sprites.json";
 import {
   BUTTON_NAMES,
-  type Ingredient,
   REEL_LABELS,
   type ReelKey,
   type ReelProps,
   type ReelResult,
+  STRIP_LENGTH,
   TEST_IDS,
 } from "@/lib/spin/types";
 
@@ -27,6 +28,13 @@ const ROW_PX = 148;
 const SPARE_ROWS = 2;
 /** How far the strip overshoots its resting place before settling back. */
 const OVERSHOOT_PX = 14;
+/** Share of spinMs spent travelling; the rest settles the overshoot. */
+const TRAVEL_SHARE = 0.88;
+/** A reel pulled from rest builds up speed. */
+const START_EASE = [0.3, 0.1, 0.4, 1] as const;
+/** One already rolling while the server answered must not slow down first. */
+const HANDOVER_EASE = [0.25, 0.3, 0.4, 1] as const;
+const HANDOVER_SLOPE = HANDOVER_EASE[1] / HANDOVER_EASE[0];
 /** Reduced motion: short fade before the result is shown. */
 const REDUCED_SETTLE_MS = 200;
 
@@ -46,6 +54,7 @@ function keyFor(result: ReelResult): number {
 export function Reel({
   reel,
   result,
+  waiting,
   spinning,
   spinMs,
   locked,
@@ -79,6 +88,15 @@ export function Reel({
   // settled on yet. A re-spin keeps the old result on screen until the new one arrives.
   const pending = result !== null && spinning && settled !== result;
   const useStrip = pending && !locked && !reduce;
+  // The server has not answered yet, so there is nothing to land on: loop instead.
+  const isWaiting = waiting && !locked;
+  const useLoop = isWaiting && !reduce;
+  // Remembered across the handover, so the landing strip starts at speed.
+  const rolled = useRef(false);
+  useEffect(() => {
+    if (useLoop) rolled.current = true;
+    else if (!spinning) rolled.current = false;
+  }, [useLoop, spinning]);
 
   useEffect(() => {
     if (!pending) {
@@ -97,14 +115,24 @@ export function Reel({
   }, [pending, locked, reduce, settle]);
 
   let body: ReactNode;
-  if (result === null) {
+  if (useLoop) {
+    body = (
+      <WaitingStrip
+        items={result?.strip.length ? result.strip : WAITING_FILLER[reel]}
+        spinMs={spinMs}
+      />
+    );
+  } else if (result === null || isWaiting) {
+    // Also reduced motion while waiting: the old result must not look like the new one.
     body = <Placeholder reel={reel} />;
   } else if (useStrip) {
     body = (
       <ScrollingStrip
         key={keyFor(result)}
+        reel={reel}
         result={result}
         spinMs={spinMs}
+        fromWaiting={rolled.current}
         onSettled={settle}
       />
     );
@@ -113,6 +141,7 @@ export function Reel({
   } else {
     body = (
       <RestingStrip
+        reel={reel}
         result={result}
         alone={compact}
         nameTestId={TEST_IDS.reelName(reel)}
@@ -123,40 +152,55 @@ export function Reel({
   const label = REEL_LABELS[reel];
   const lockName = locked ? BUTTON_NAMES.unlock(reel) : BUTTON_NAMES.lock(reel);
 
-  // Your own locks (and solo ones) are butter; your partner's stay plain.
+  // Solo locks are yours too.
   const yours = locked && (!lockedBy || lockedBy === "you");
 
   return (
     <section
       data-testid={TEST_IDS.reel(reel)}
       aria-label={label}
-      className={`relative flex min-w-0 flex-1 flex-col ${yours && !compact ? "bg-butter/30" : ""}`}
+      className="relative flex min-w-0 flex-1 flex-col"
     >
-      <div
-        className={`relative w-full overflow-hidden ${compact ? "h-46" : "min-h-48 flex-1"}`}
-      >
-        {body}
+      <div className="reel-recess flex flex-1 flex-col px-0.5 py-1.5 sm:px-1.5">
+        <div
+          className={`reel-face @container relative w-full overflow-hidden rounded-md ${compact ? "h-46" : "min-h-48 flex-1"}`}
+        >
+          {body}
+          <div
+            aria-hidden="true"
+            className="reel-shade pointer-events-none absolute inset-0"
+          />
+          {locked && !compact ? (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 rounded-md ring-3 ring-inset ${yours ? "ring-(--red-mid)" : "ring-(--ink-strong)"}`}
+            />
+          ) : null}
+        </div>
       </div>
 
       {compact ? null : (
-        <div className="flex h-10 items-start justify-center px-1">
+        <div className="flex h-11 items-center justify-center px-0.5 pt-0.5 sm:px-1.5">
           {locked ? (
             <p
-              className={`flex h-7 max-w-full items-center gap-1 rounded-full px-2 text-sm font-bold ${yours ? "bg-butter" : ""}`}
+              className={`flex h-8 w-full max-w-36 items-center justify-center gap-0.5 rounded-lg px-0.5 text-xs font-bold sm:text-[13px] [&>svg]:size-3.5 sm:[&>svg]:size-5 ${yours ? "hold-yours" : "hold-theirs"}`}
             >
               <LockIcon />
               <span className="sr-only">
                 {lockedBy ? `Locked by ${lockedBy}` : "Locked"}
               </span>
-              <span aria-hidden="true" className="truncate">
+              <span aria-hidden="true" className="min-w-0 truncate">
                 {lockedBy === "you" ? "You" : (lockedBy ?? "Locked")}
               </span>
             </p>
-          ) : canLock ? (
-            <span className="text-slate">
-              <LockIcon open />
+          ) : (
+            <span
+              aria-hidden="true"
+              className={`flex h-8 w-full max-w-36 items-center justify-center rounded-lg ${canLock ? "hold" : "hold-socket"}`}
+            >
+              {canLock ? <LockIcon open /> : null}
             </span>
-          ) : null}
+          )}
         </div>
       )}
 
@@ -167,7 +211,7 @@ export function Reel({
           aria-pressed={locked}
           aria-label={lockName}
           onClick={onToggleLock}
-          className="absolute inset-0 -outline-offset-4"
+          className="reel-toggle absolute inset-0"
         />
       ) : null}
     </section>
@@ -186,7 +230,7 @@ function Placeholder({ reel }: { reel: ReelKey }) {
       >
         <span
           aria-hidden="true"
-          className="text-6xl font-bold leading-none text-cobalt/30"
+          className="text-6xl font-bold leading-none text-(--gold-edge)/70"
         >
           ?
         </span>
@@ -212,12 +256,19 @@ function IdleSymbol({ name }: { name: string }) {
       <img
         alt=""
         aria-hidden="true"
-        className="size-24"
+        className={ICON.sprite}
         src={`/sprites/${(sprites as Record<string, string>)[name]}.svg`}
       />
     </div>
   );
 }
+
+/** Sized from the reel's width: three of them share a phone. */
+const ICON = {
+  emoji:
+    "flex size-[min(6rem,82cqw)] shrink-0 items-center justify-center text-[length:min(4.5rem,62cqw)]",
+  sprite: "size-[min(6rem,82cqw)]",
+};
 
 /** Places row `index` in the middle of the window. */
 function Strip({ index, children }: { index: number; children: ReactNode }) {
@@ -232,32 +283,26 @@ function Strip({ index, children }: { index: number; children: ReactNode }) {
 }
 
 function Row({
-  ingredient,
+  item,
   nameTestId,
   className = "",
 }: {
-  ingredient: Ingredient;
+  item: StripItem;
   nameTestId?: string;
   className?: string;
 }) {
   return (
     <div
       aria-hidden={nameTestId ? undefined : true}
-      className={`flex w-full flex-col items-center justify-center gap-2 px-1 ${className}`}
+      className={`flex w-full flex-col items-center justify-center gap-2 ${className}`}
       style={{ height: ROW_PX }}
     >
-      <IngredientIcon
-        className={{
-          emoji: "flex size-24 shrink-0 items-center justify-center text-7xl",
-          sprite: "size-24",
-        }}
-        ingredient={ingredient}
-      />
+      <IngredientIcon className={ICON} ingredient={item} />
       <span
         data-testid={nameTestId}
-        className="line-clamp-2 h-11 w-full break-words text-center text-base font-bold leading-[22px]"
+        className="line-clamp-2 h-[2.5em] w-full break-words text-balance text-center text-[length:clamp(11px,14cqw,17px)] font-bold leading-tight"
       >
-        {ingredient.name}
+        {item.name}
       </span>
     </div>
   );
@@ -267,8 +312,18 @@ function Row({
  * The symbols on a reel, top to bottom: two spares, the result, the fillers
  * that roll past, two more spares.
  */
-function reelRows(result: ReelResult, loops: number): Ingredient[] {
-  const fillers = result.strip.length > 0 ? result.strip : [result.ingredient];
+function reelRows(
+  reel: ReelKey,
+  result: ReelResult,
+  loops: number,
+): StripItem[] {
+  // A restored round has no strip, and three copies of one thing look broken.
+  const fillers: readonly StripItem[] =
+    result.strip.length > 0
+      ? result.strip
+      : WAITING_FILLER[reel].filter(
+          (item) => item.name !== result.ingredient.name,
+        );
   const at = (i: number) => fillers[i % fillers.length];
   const last = fillers.length - 1;
   return [
@@ -283,23 +338,25 @@ function reelRows(result: ReelResult, loops: number): Ingredient[] {
 
 /** A reel at rest: the result in the middle, its neighbors faded. */
 function RestingStrip({
+  reel,
   result,
   alone,
   nameTestId,
 }: {
+  reel: ReelKey;
   result: ReelResult;
   /** Hide the neighbors, for the short cooking window. */
   alone: boolean;
   nameTestId: string;
 }) {
-  const rows = reelRows(result, 1).slice(0, SPARE_ROWS * 2 + 1);
+  const rows = reelRows(reel, result, 1).slice(0, SPARE_ROWS * 2 + 1);
   return (
     <Strip index={SPARE_ROWS}>
       {rows.map((row, position) => (
         <Row
           // biome-ignore lint/suspicious/noArrayIndexKey: rows never reorder
           key={position}
-          ingredient={row}
+          item={row}
           nameTestId={position === SPARE_ROWS ? nameTestId : undefined}
           className={
             position === SPARE_ROWS ? "" : alone ? "invisible" : "opacity-30"
@@ -310,18 +367,65 @@ function RestingStrip({
   );
 }
 
+/** A longer spin travels further, so every reel moves at about the same speed. */
+const loopsFor = (spinMs: number) => Math.max(1, Math.round(spinMs / 1500));
+
+/** Rows roll downward in an endless loop until the result arrives. */
+function WaitingStrip({
+  items,
+  spinMs,
+}: {
+  items: readonly StripItem[];
+  spinMs: number;
+}) {
+  const count = items.length;
+  // One loop plus a window's worth, so jumping back to the start is invisible.
+  const rows = Array.from(
+    { length: count + SPARE_ROWS * 2 + 1 },
+    (_, i) => items[i % count],
+  );
+  // Match the speed the landing strip starts at, so the handover does not jerk.
+  const travelPx = loopsFor(spinMs) * STRIP_LENGTH * ROW_PX + OVERSHOOT_PX;
+  const pxPerSecond =
+    (HANDOVER_SLOPE * travelPx) / ((TRAVEL_SHARE * spinMs) / 1000);
+
+  return (
+    <Strip index={count + SPARE_ROWS}>
+      <motion.div
+        data-testid="reel-waiting"
+        aria-hidden="true"
+        initial={{ y: 0 }}
+        animate={{ y: count * ROW_PX }}
+        transition={{
+          duration: (count * ROW_PX) / pxPerSecond,
+          ease: "linear",
+          repeat: Number.POSITIVE_INFINITY,
+        }}
+      >
+        {rows.map((row, position) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: rows never reorder
+          <Row key={position} item={row} />
+        ))}
+      </motion.div>
+    </Strip>
+  );
+}
+
 /** Rows roll downward and stop with the result in the middle. */
 function ScrollingStrip({
+  reel,
   result,
   spinMs,
+  fromWaiting,
   onSettled,
 }: {
+  reel: ReelKey;
   result: ReelResult;
   spinMs: number;
+  fromWaiting: boolean;
   onSettled: () => void;
 }) {
-  // A longer spin travels further, so every reel moves at about the same speed.
-  const rows = reelRows(result, Math.max(1, Math.round(spinMs / 1500)));
+  const rows = reelRows(reel, result, loopsFor(spinMs));
   // Offsets are relative to the resting place of the result.
   const startY = -(rows.length - 1 - SPARE_ROWS * 2) * ROW_PX;
 
@@ -334,14 +438,14 @@ function ScrollingStrip({
         animate={{ y: [startY, OVERSHOOT_PX, 0] }}
         transition={{
           duration: spinMs / 1000,
-          times: [0, 0.88, 1],
-          ease: [[0.3, 0.1, 0.4, 1], "easeInOut"],
+          times: [0, TRAVEL_SHARE, 1],
+          ease: [fromWaiting ? HANDOVER_EASE : START_EASE, "easeInOut"],
         }}
         onAnimationComplete={() => onSettled()}
       >
         {rows.map((row, position) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: rows never reorder
-          <Row key={position} ingredient={row} />
+          <Row key={position} item={row} />
         ))}
       </motion.div>
     </Strip>

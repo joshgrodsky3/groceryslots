@@ -16,6 +16,7 @@ export function CookOff({
   cookOff,
   summary,
   onNewRound,
+  className,
 }: {
   round: Round;
   me: string;
@@ -24,6 +25,8 @@ export function CookOff({
   /** How the spin was settled, shown before cooking starts. */
   summary: string;
   onNewRound: () => void;
+  /** Width before cooking starts, while the lever is still beside the machine. */
+  className: string;
 }) {
   const { dishes, scored, addPhoto, score, startTimer } = cookOff;
   const [minutes, setMinutes] = useState<number>(60);
@@ -88,7 +91,9 @@ export function CookOff({
     return (
       <>
         {/* Pinned like the vote buttons, so starting never needs a scroll. */}
-        <div className="sticky bottom-0 z-10 flex w-full max-w-md flex-col items-center gap-2 bg-cobalt px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div
+          className={`sticky bottom-0 z-10 flex flex-col items-center gap-2 bg-cobalt pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${className}`}
+        >
           <p className="text-center text-sm">{summary}</p>
           <fieldset className="flex w-full gap-2">
             <legend className="sr-only">Cooking time</legend>

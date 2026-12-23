@@ -174,9 +174,10 @@ export function Lever({ onPull, disabled, engaged }: LeverProps) {
       onPointerCancel={handleAbort}
       onLostPointerCapture={handleAbort}
       onContextMenu={(event) => event.preventDefault()}
+      // Dimmed by darkening: see-through red turns purple on the cobalt.
       className={`${LEVER_WIDTH} shrink-0 touch-none select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] ${
         disabled
-          ? "cursor-default opacity-50 saturate-50"
+          ? "cursor-default brightness-[0.7] saturate-[0.55]"
           : "cursor-grab active:cursor-grabbing"
       }`}
     >

@@ -4,32 +4,33 @@ import type { Ingredient, ReelKey } from "@/lib/spin/types";
 export type StripItem = Pick<Ingredient, "emoji" | "name">;
 
 /**
- * Generic groceries that loop while the server call is in flight and there is no
- * earlier strip to reuse (first pull, or a round restored after a refresh).
+ * Stand-ins for when there is no strip from the server: they loop while the first
+ * spin is in flight, and sit beside the result of a round restored after a
+ * refresh. All have drawn sprites.
  */
 export const WAITING_FILLER: Record<ReelKey, readonly StripItem[]> = {
   produce: [
-    { emoji: "🥕", name: "Carrot" },
-    { emoji: "🥦", name: "Broccoli" },
-    { emoji: "🍅", name: "Tomato" },
-    { emoji: "🧅", name: "Onion" },
-    { emoji: "🌽", name: "Sweetcorn" },
-    { emoji: "🍋", name: "Lemon" },
+    { emoji: "🥒", name: "Zucchini" },
+    { emoji: "🟣", name: "Beets" },
+    { emoji: "🥬", name: "Cabbage" },
+    { emoji: "🎃", name: "Butternut squash" },
+    { emoji: "🌿", name: "Asparagus" },
+    { emoji: "🥦", name: "Cauliflower" },
   ],
   protein: [
-    { emoji: "🥚", name: "Eggs" },
-    { emoji: "🍗", name: "Chicken" },
-    { emoji: "🐟", name: "Fish" },
-    { emoji: "🥩", name: "Beef" },
-    { emoji: "🍤", name: "Prawns" },
-    { emoji: "🫘", name: "Beans" },
+    { emoji: "🐟", name: "Salmon fillet" },
+    { emoji: "🟨", name: "Firm tofu" },
+    { emoji: "🥩", name: "Ground beef" },
+    { emoji: "🐑", name: "Lamb chops" },
+    { emoji: "🍤", name: "Shrimp" },
+    { emoji: "🍗", name: "Chicken breast" },
   ],
   wildcard: [
-    { emoji: "🍚", name: "Rice" },
-    { emoji: "🍝", name: "Pasta" },
-    { emoji: "🧀", name: "Cheese" },
-    { emoji: "🥜", name: "Peanuts" },
-    { emoji: "🍯", name: "Honey" },
-    { emoji: "🥫", name: "Tinned soup" },
+    { emoji: "🟡", name: "Dijon mustard" },
+    { emoji: "🥬", name: "Kimchi" },
+    { emoji: "🍶", name: "Soy sauce" },
+    { emoji: "🍫", name: "Nutella" },
+    { emoji: "🌼", name: "Saffron" },
+    { emoji: "🍜", name: "Instant ramen" },
   ],
 };

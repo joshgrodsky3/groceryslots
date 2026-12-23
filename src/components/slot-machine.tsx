@@ -6,6 +6,7 @@ import { spin } from "@/app/actions/spin";
 import { CookOff } from "@/components/cook-off";
 import { CookTimer } from "@/components/cook-timer";
 import { KitchenBar } from "@/components/kitchen-bar";
+import { LEVER_WIDTH, Lever } from "@/components/lever";
 import { Reel } from "@/components/reel";
 import { Results, resultsReady } from "@/components/results";
 import { keptMessage, RoundVote } from "@/components/round-vote";
@@ -13,6 +14,7 @@ import { useDishes } from "@/components/use-dishes";
 import { useSharedRound } from "@/components/use-shared-round";
 import { createFeedback } from "@/lib/spin/feedback";
 import { gameReducer, initialGameState, lockedIds } from "@/lib/spin/game";
+import { PALETTE_VARS } from "@/lib/spin/palette";
 import { canToggleLock, isVoting, type Vote } from "@/lib/spin/round";
 import { clearRound, loadRound, saveRound } from "@/lib/spin/round-storage";
 import {
@@ -28,6 +30,12 @@ import { BUTTER, TEXT_LINK } from "@/lib/ui";
 /** How long each reel scrolls, left to right, so they stop one after another. */
 const SPIN_MS = [3000, 4000, 5000] as const;
 
+/** A little wider than the column, leaving room for the lever on the right. */
+const LEVER_ROW = "w-[calc(100%+1.5rem)] sm:w-[calc(100%+8rem)]";
+// Padded by a lever width each side, so things line up with the cabinet. The
+// narrowest phones have no left gutter: there the cabinet shifts over instead.
+const BESIDE_LEVER = `${LEVER_ROW} pr-11 min-[360px]:px-12 sm:px-16`;
+
 function cookWithText(reels: readonly (ReelResult | null)[]): string {
   const [produce, protein, wildcard] = reels;
   if (!produce || !protein || !wildcard) return "";
@@ -41,6 +49,13 @@ export function SlotMachine() {
   // Synchronous guard so a double click cannot start two spins before React re-renders.
   const inFlight = useRef(false);
   const previousPhase = useRef(state.phase);
+  // Clearing a solo round takes two taps, as in a kitchen.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
   const { shared, kitchen, activity, lastRoundId, round, announce, move } =
     useSharedRound(dispatch, state.phase === "spinning");
 
@@ -102,6 +117,9 @@ export function SlotMachine() {
   const showResults =
     shared && state.phase === "idle" && !!partner && resultsReady(last.dishes);
   const judging = plateUp && round?.status === "judging";
+  // Once the plate is up or the scores are out, the machine takes the full width.
+  const hasLever = !plateUp && !showResults;
+  const beside = hasLever ? BESIDE_LEVER : "w-full";
   const lockerName = (index: number) => {
     const by = round?.locked_by[index];
     if (!by) return null;
@@ -111,6 +129,7 @@ export function SlotMachine() {
   async function handleSpin() {
     if (inFlight.current || state.phase === "spinning") return;
     inFlight.current = true;
+    setArmed(false);
     const request = { locked: lockedIds(state), avoid: state.seen };
     feedback.pull();
     dispatch({ type: "spin_started" });
@@ -155,6 +174,16 @@ export function SlotMachine() {
     } else announce({ type: "new_round" });
   }
 
+  /** The solo buttons: the first tap only arms. */
+  function askNewRound() {
+    if (!shared && !armed) {
+      setArmed(true);
+      return;
+    }
+    setArmed(false);
+    newRound();
+  }
+
   async function toggleLock(index: number) {
     if (!shared) {
       dispatch({ type: "toggle_lock", index });
@@ -191,27 +220,34 @@ export function SlotMachine() {
   }
 
   const rerolling = shared && spinning && state.respinsLeft < MAX_RESPINS;
+  const newRoundLabel =
+    armed && !shared ? "Tap again to clear" : BUTTON_NAMES.newRound;
   const primaryLabel = !landed
     ? rerolling
       ? "Re-rolling…"
       : BUTTON_NAMES.pull
     : canRespin
       ? BUTTON_NAMES.respin
-      : BUTTON_NAMES.newRound;
-  const primaryAction = !landed
-    ? handleSpin
-    : canRespin
-      ? handleSpin
-      : newRound;
+      : newRoundLabel;
+  const primaryAction = !landed || canRespin ? handleSpin : askNewRound;
   const primaryDisabled = spinning || (canRespin && allLocked);
+  // The lever only ever spins: never "New round", and never over a vote.
+  const leverDisabled = shared ? landed : landed && (!canRespin || allLocked);
 
   return (
-    <div className="flex w-full max-w-md flex-1 flex-col items-center gap-3">
-      <div className="flex min-h-11 w-full items-center justify-between gap-2">
+    <div
+      className="flex w-full max-w-md flex-1 flex-col items-center gap-3"
+      style={PALETTE_VARS}
+    >
+      <div className={`flex min-h-11 items-center gap-2 ${beside}`}>
         <p
           data-testid={TEST_IDS.respinsLeft}
           aria-live="polite"
-          className={plateUp ? "sr-only" : "text-left text-xl font-bold"}
+          className={
+            plateUp
+              ? "sr-only"
+              : `text-xl font-bold ${shared ? "text-left" : "w-full text-center"}`
+          }
         >
           {/* Until the reels land, this line says what your partner did. */}
           {shared && !landed && activity
@@ -233,52 +269,78 @@ export function SlotMachine() {
         <CookTimer startedAt={round.started_at} minutes={round.timer_minutes} />
       ) : null}
 
-      <ul
+      <div
+        data-with-lever={hasLever || undefined}
         className={
           showResults || judging
             ? "hidden"
-            : `on-enamel ${plateUp ? "" : "max-h-128 flex-1"} flex w-full divide-x divide-navy/15 overflow-hidden rounded-3xl bg-enamel text-navy`
+            : `flex ${hasLever ? LEVER_ROW : "w-full"} ${plateUp ? "" : "max-h-128 flex-1"}`
         }
       >
-        {REEL_KEYS.map((reel, index) => (
-          <li key={reel} className="flex min-w-0 flex-1">
-            <Reel
-              reel={reel}
-              result={state.reels[index]}
-              waiting={state.awaiting && !state.locked[index]}
-              spinning={
-                state.spinningReels[index] &&
-                !state.awaiting &&
-                state.reels[index] !== null
-              }
-              spinMs={SPIN_MS[index]}
-              locked={state.locked[index]}
-              lockedBy={shared ? lockerName(index) : null}
-              compact={plateUp}
-              canLock={
-                shared
-                  ? landed && !!round && !!me && canToggleLock(round, me, index)
-                  : canRespin
-              }
-              onToggleLock={() => toggleLock(index)}
-              onLanded={() => handleLanded(index)}
+        {/* As wide as the lever, so the cabinet itself is centred under the title. */}
+        {hasLever ? (
+          <div
+            aria-hidden="true"
+            className={`${LEVER_WIDTH} hidden shrink-0 min-[360px]:block`}
+          />
+        ) : null}
+        <ul className="cabinet flex min-w-0 flex-1 p-[5px] sm:p-2.5">
+          {REEL_KEYS.map((reel, index) => (
+            <li key={reel} className="flex min-w-0 flex-1">
+              <Reel
+                reel={reel}
+                result={state.reels[index]}
+                waiting={state.awaiting && !state.locked[index]}
+                spinning={
+                  state.spinningReels[index] &&
+                  !state.awaiting &&
+                  state.reels[index] !== null
+                }
+                spinMs={SPIN_MS[index]}
+                locked={state.locked[index]}
+                lockedBy={shared ? lockerName(index) : null}
+                compact={plateUp}
+                canLock={
+                  shared
+                    ? landed &&
+                      !!round &&
+                      !!me &&
+                      canToggleLock(round, me, index)
+                    : canRespin
+                }
+                onToggleLock={() => toggleLock(index)}
+                onLanded={() => handleLanded(index)}
+              />
+            </li>
+          ))}
+        </ul>
+        {hasLever ? (
+          // The lever's left edge is its mount, so it sits flush against the cabinet.
+          <div className="flex items-center">
+            <Lever
+              onPull={handleSpin}
+              disabled={leverDisabled}
+              engaged={spinning}
             />
-          </li>
-        ))}
-      </ul>
+          </div>
+        ) : null}
+      </div>
 
       <p data-testid={TEST_IDS.status} aria-live="polite" className="sr-only">
         {spinning ? "Spinning…" : landed ? cookWithText(state.reels) : ""}
       </p>
 
       {/* Actions sit at the bottom of the screen, under your thumb. */}
-      <div className="mt-auto flex w-full flex-col items-center gap-1">
+      <div className={`mt-auto flex flex-col items-center gap-1 ${beside}`}>
         {showVote ? null : (
           <>
             <button
               type="button"
-              onClick={primaryAction}
-              disabled={primaryDisabled}
+              // aria-disabled, not disabled, so keyboard focus survives a spin.
+              onClick={() => {
+                if (!primaryDisabled) primaryAction();
+              }}
+              aria-disabled={primaryDisabled}
               className={`${BUTTER} w-full`}
             >
               {primaryLabel}
@@ -288,10 +350,10 @@ export function SlotMachine() {
               // Always takes its space, so nothing jumps when it appears.
               <button
                 type="button"
-                onClick={newRound}
+                onClick={askNewRound}
                 className={`${TEXT_LINK} ${canRespin ? "" : "invisible"}`}
               >
-                {BUTTON_NAMES.newRound}
+                {newRoundLabel}
               </button>
             )}
           </>
@@ -311,6 +373,7 @@ export function SlotMachine() {
       {showVote && round && me && partner && cooking ? (
         <CookOff
           key={round.id}
+          className={beside}
           cookOff={cookOff}
           me={me}
           onNewRound={newRound}
@@ -321,6 +384,7 @@ export function SlotMachine() {
       ) : showVote && round && me ? (
         <RoundVote
           key={round.id}
+          className={beside}
           me={me}
           onNewRound={newRound}
           onVote={vote}

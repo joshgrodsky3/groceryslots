@@ -6,7 +6,7 @@ export function IngredientIcon({
   ingredient,
   className,
 }: {
-  ingredient: Ingredient;
+  ingredient: Pick<Ingredient, "name" | "emoji">;
   /** Sizes both forms: a text size for emoji, a box size for sprites. */
   className: { emoji: string; sprite: string };
 }) {
