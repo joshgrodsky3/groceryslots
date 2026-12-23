@@ -17,6 +17,11 @@ export async function loadPool(): Promise<Ingredient[] | null> {
     .from("ingredients")
     .select("id, name, category, aisle, difficulty, emoji, price_band");
   if (error || !data || data.length === 0) {
+    // The player sees a friendly message, so the cause has to be findable here.
+    console.error(
+      "[ingredients] load failed:",
+      error ? `${error.code ?? ""} ${error.message}`.trim() : "table is empty",
+    );
     return null;
   }
 

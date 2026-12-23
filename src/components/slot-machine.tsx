@@ -14,6 +14,7 @@ import { useSharedRound } from "@/components/use-shared-round";
 import { createFeedback } from "@/lib/spin/feedback";
 import { gameReducer, initialGameState, lockedIds } from "@/lib/spin/game";
 import { canToggleLock, isVoting, type Vote } from "@/lib/spin/round";
+import { clearRound, loadRound, saveRound } from "@/lib/spin/round-storage";
 import {
   BUTTON_NAMES,
   type Feedback,
@@ -42,6 +43,21 @@ export function SlotMachine() {
   const previousPhase = useRef(state.phase);
   const { shared, kitchen, activity, lastRoundId, round, announce, move } =
     useSharedRound(dispatch, state.phase === "spinning");
+
+  // Restored after mount, so the first client render matches the server's.
+  useEffect(() => {
+    const round = loadRound();
+    if (round) dispatch({ type: "round_restored", round });
+  }, []);
+
+  // Saves as soon as a spin resolves, so a refresh mid-animation is not a free re-spin.
+  // While a request is in flight the previous save stands. An empty table saves
+  // nothing, so the first render cannot wipe a round before it is restored.
+  useEffect(() => {
+    // The database keeps a kitchen's round, so only solo rounds are saved here.
+    if (shared) clearRound();
+    else if (!state.awaiting) saveRound(state);
+  }, [state, shared]);
 
   useEffect(() => {
     // A failed re-spin also ends in "landed" (with the old results); only a completed spin plays the chime.
@@ -95,7 +111,7 @@ export function SlotMachine() {
   async function handleSpin() {
     if (inFlight.current || state.phase === "spinning") return;
     inFlight.current = true;
-    const request = { locked: lockedIds(state) };
+    const request = { locked: lockedIds(state), avoid: state.seen };
     feedback.pull();
     dispatch({ type: "spin_started" });
     try {
@@ -129,6 +145,7 @@ export function SlotMachine() {
 
   async function newRound() {
     if (!shared) {
+      clearRound();
       dispatch({ type: "new_round" });
       return;
     }
@@ -228,6 +245,7 @@ export function SlotMachine() {
             <Reel
               reel={reel}
               result={state.reels[index]}
+              waiting={state.awaiting && !state.locked[index]}
               spinning={
                 state.spinningReels[index] &&
                 !state.awaiting &&

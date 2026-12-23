@@ -1,4 +1,5 @@
 import {
+  type AvoidIds,
   type Ingredient,
   type LockedIds,
   REEL_CATEGORIES,
@@ -52,6 +53,7 @@ function pickReel(
   reel: ReelKey,
   lockedId: number | null,
   rng: Rng,
+  avoid: number[],
 ): ReelResult {
   const candidates = candidatesFor(pool, reel);
   if (candidates.length === 0) {
@@ -59,8 +61,10 @@ function pickReel(
   }
 
   const lockedMatch = candidates.find((c) => c.id === lockedId);
-  const ingredient =
-    lockedMatch ?? candidates[pickIndex(candidates.length, rng)];
+  const unseen = candidates.filter((c) => !avoid.includes(c.id));
+  // A repeat beats a failed spin when everything has been shown.
+  const options = unseen.length > 0 ? unseen : candidates;
+  const ingredient = lockedMatch ?? options[pickIndex(options.length, rng)];
 
   return {
     reel,
@@ -73,16 +77,18 @@ function pickReel(
  * Picks the three reels (produce, protein, wildcard) from the pool.
  * A locked id lands on that ingredient if it is a candidate for its reel;
  * otherwise (null, unknown, or from another reel's categories) the reel
- * lands on a uniformly random candidate. Pure apart from `rng`.
+ * lands on a uniformly random candidate that is not in its `avoid` list (any
+ * candidate if that leaves none). Strips ignore `avoid`. Pure apart from `rng`.
  */
 export function pickReels(
   pool: Ingredient[],
   locked: LockedIds,
   rng: Rng = Math.random,
+  avoid: AvoidIds = [[], [], []],
 ): [ReelResult, ReelResult, ReelResult] {
   return [
-    pickReel(pool, REEL_KEYS[0], locked[0], rng),
-    pickReel(pool, REEL_KEYS[1], locked[1], rng),
-    pickReel(pool, REEL_KEYS[2], locked[2], rng),
+    pickReel(pool, REEL_KEYS[0], locked[0], rng, avoid[0]),
+    pickReel(pool, REEL_KEYS[1], locked[1], rng, avoid[1]),
+    pickReel(pool, REEL_KEYS[2], locked[2], rng, avoid[2]),
   ];
 }

@@ -1,4 +1,9 @@
-import { type LockedIds, MAX_RESPINS, type ReelResult } from "@/lib/spin/types";
+import {
+  type AvoidIds,
+  type LockedIds,
+  MAX_RESPINS,
+  type ReelResult,
+} from "@/lib/spin/types";
 
 /** idle: nothing pulled yet this round. spinning: a pull or re-spin is in flight. landed: all reels settled. */
 export type Phase = "idle" | "spinning" | "landed";
@@ -17,7 +22,17 @@ export type GameState = {
   /** True between spin_started and spin_resolved/spin_failed: the server call is in flight. */
   awaiting: boolean;
   respinsLeft: number;
+  /** Ids each reel has landed on this round; re-spins avoid them. */
+  seen: AvoidIds;
   error: string | null;
+};
+
+/** The part of a round that survives a page refresh (see round-storage.ts). */
+export type SavedRound = {
+  reels: Triple<ReelResult>;
+  locked: Triple<boolean>;
+  respinsLeft: number;
+  seen: AvoidIds;
 };
 
 export type GameAction =
@@ -35,7 +50,8 @@ export type GameAction =
       respinsLeft: number;
       /** Reels to scroll; all false when only the locks changed. */
       spinning: Triple<boolean>;
-    };
+    }
+  | { type: "round_restored"; round: SavedRound };
 
 export const initialGameState: GameState = {
   phase: "idle",
@@ -45,6 +61,7 @@ export const initialGameState: GameState = {
   spinningReels: [false, false, false],
   awaiting: false,
   respinsLeft: MAX_RESPINS,
+  seen: [[], [], []],
   error: null,
 };
 
@@ -88,10 +105,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const reels = mapTriple(action.reels, (fresh, index) =>
         keepIfLocked(state.reels[index], state.locked[index], fresh),
       );
+      const seen = mapTriple(state.seen, (ids, index) => {
+        const { id } = reels[index].ingredient;
+        return ids.includes(id) ? ids : [...ids, id];
+      });
       const stillSpinning = state.spinningReels.some(Boolean);
       return {
         ...state,
         reels,
+        seen,
         awaiting: false,
         phase: stillSpinning ? "spinning" : "landed",
         respinsLeft: isRespin
@@ -160,6 +182,27 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         landedCount: 0,
         awaiting: false,
         phase: spinning ? "spinning" : "landed",
+        error: null,
+      };
+    }
+
+    case "round_restored": {
+      // Only onto a fresh table, so a late or repeated restore cannot undo play.
+      const fresh =
+        state.phase === "idle" &&
+        !state.awaiting &&
+        state.reels.every((reel) => reel === null);
+      if (!fresh) return state;
+      const { reels, locked, respinsLeft, seen } = action.round;
+      return {
+        ...state,
+        phase: "landed",
+        reels,
+        locked,
+        respinsLeft,
+        seen,
+        landedCount: 0,
+        spinningReels: [false, false, false],
         error: null,
       };
     }

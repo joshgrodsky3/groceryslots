@@ -4,6 +4,7 @@ import {
   gameReducer,
   initialGameState,
   lockedIds,
+  type SavedRound,
 } from "@/lib/spin/game";
 import type { Ingredient, ReelKey, ReelResult } from "@/lib/spin/types";
 
@@ -56,6 +57,7 @@ describe("initialGameState", () => {
       spinningReels: [false, false, false],
       awaiting: false,
       respinsLeft: 2,
+      seen: [[], [], []],
       error: null,
     });
   });
@@ -262,6 +264,62 @@ describe("new_round", () => {
     state = gameReducer(state, { type: "toggle_lock", index: 0 });
     state = gameReducer(state, { type: "new_round" });
     expect(state).toEqual(initialGameState);
+  });
+});
+
+describe("seen", () => {
+  it("collects each reel's ids across re-spins and resets on a new round", () => {
+    const afterFirst = landedRound(initialGameState, first);
+    expect(afterFirst.seen).toEqual([[1], [2], [3]]);
+    const afterSecond = landedRound(afterFirst, second);
+    expect(afterSecond.seen).toEqual([
+      [1, 4],
+      [2, 5],
+      [3, 6],
+    ]);
+    expect(gameReducer(afterSecond, { type: "new_round" }).seen).toEqual([
+      [],
+      [],
+      [],
+    ]);
+  });
+
+  it("does not repeat a locked reel's id or mutate earlier state", () => {
+    const afterFirst = landedRound(initialGameState, first);
+    const locked = gameReducer(afterFirst, { type: "toggle_lock", index: 0 });
+    const next = landedRound(locked, second);
+    expect(next.seen).toEqual([[1], [2, 5], [3, 6]]);
+    expect(afterFirst.seen).toEqual([[1], [2], [3]]);
+    expect(initialGameState.seen).toEqual([[], [], []]);
+  });
+});
+
+describe("round_restored", () => {
+  const round: SavedRound = {
+    reels: first,
+    locked: [true, false, false],
+    respinsLeft: 1,
+    seen: [[1], [2, 5], [3]],
+  };
+
+  it("puts the saved round back on a fresh table, settled", () => {
+    const next = gameReducer(initialGameState, {
+      type: "round_restored",
+      round,
+    });
+    expect(next).toEqual({
+      ...initialGameState,
+      ...round,
+      phase: "landed",
+    });
+  });
+
+  it("is ignored once a spin has started or results are on the table", () => {
+    const started = gameReducer(initialGameState, { type: "spin_started" });
+    const landed = landedRound(initialGameState, second);
+    for (const state of [started, landed]) {
+      expect(gameReducer(state, { type: "round_restored", round })).toBe(state);
+    }
   });
 });
 
