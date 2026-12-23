@@ -1,6 +1,7 @@
-// Draws the ingredient sprites. Run: node scripts/make-sprites.mjs
-// Writes public/sprites/*.svg and src/lib/spin/sprites.json (ingredient name -> file).
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+// Draws the original ingredient sprites. Run: node scripts/make-sprites.mjs
+// Writes its own files in public/sprites and their names in src/lib/spin/sprites.json.
+// Most later drawings were made by hand, so everything else there is left alone.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const INK = "#4a3426";
 const S = `stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
@@ -480,7 +481,6 @@ const art = {
       ),
   ),
   "black-beans": can("#3a3a44", beans("#22222a")),
-  "black-beans-dry": bag("#d8c39a", beans("#2a2a33")),
   barley: grain("#e6c98a", "#a9813f"),
   polenta: bowl("#f3c332", line("M18 27q14-10 28 0", "#fff1a8", 3)),
   "soy-sauce": bottle("#3a1f14", beans("#c9a15a"), "#c9402f"),
@@ -752,7 +752,6 @@ const names = {
   "Butternut squash": "butternut-squash",
   Leeks: "leeks",
   "Fennel bulb": "fennel",
-  Fennel: "fennel",
   Artichokes: "artichokes",
   "Artichoke hearts": "artichoke-hearts",
   Asparagus: "asparagus",
@@ -777,7 +776,6 @@ const names = {
   Shrimp: "shrimp",
   "Frozen shrimp": "frozen-shrimp",
   "Firm tofu": "firm-tofu",
-  "Extra-firm tofu": "firm-tofu",
   Tempeh: "tempeh",
   "Italian sausage": "italian-sausage",
   Chorizo: "chorizo",
@@ -795,7 +793,6 @@ const names = {
   "Canned tuna": "canned-tuna",
   "Canned black beans": "black-beans",
   "Black beans": "black-beans",
-  "Black beans (dry)": "black-beans-dry",
   "Crushed tomatoes": "crushed-tomatoes",
   "Olive oil": "olive-oil",
   "Canned chickpeas": "chickpeas",
@@ -858,7 +855,6 @@ const names = {
   "Cotija cheese": "cotija",
 };
 
-rmSync("public/sprites", { recursive: true, force: true });
 mkdirSync("public/sprites", { recursive: true });
 for (const [id, body] of Object.entries(art)) {
   writeFileSync(
@@ -868,10 +864,9 @@ for (const [id, body] of Object.entries(art)) {
 }
 const missing = Object.values(names).filter((id) => !(id in art));
 if (missing.length) throw new Error(`No art for ${missing.join(", ")}`);
-writeFileSync(
-  "src/lib/spin/sprites.json",
-  `${JSON.stringify(names, null, 2)}\n`,
-);
+const NAMES_FILE = "src/lib/spin/sprites.json";
+const all = { ...JSON.parse(readFileSync(NAMES_FILE, "utf8")), ...names };
+writeFileSync(NAMES_FILE, `${JSON.stringify(all, null, 2)}\n`);
 console.log(
   Object.keys(art).length,
   "sprites,",
