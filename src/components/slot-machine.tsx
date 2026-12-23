@@ -246,7 +246,12 @@ export function SlotMachine() {
           className={
             plateUp
               ? "sr-only"
-              : `text-xl font-bold ${shared ? "text-left" : "w-full text-center"}`
+              : `text-xl font-bold ${
+                  shared
+                    ? // A long kitchen name shortens before the roll count wraps.
+                      `text-left ${landed ? "shrink-0" : ""}`
+                    : "w-full text-center"
+                }`
           }
         >
           {/* Until the reels land, this line says what your partner did. */}

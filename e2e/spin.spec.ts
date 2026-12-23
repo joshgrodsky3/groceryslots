@@ -498,7 +498,8 @@ for (const width of [320, 360, 375, 390]) {
     await page.setViewportSize({ width, height: 700 });
     await page.goto("/");
     await pull(page);
-    expect(SEED_NAMES.length).toBeGreaterThan(140);
+    // Guards the pattern above: no names found would pass for the wrong reason.
+    expect(SEED_NAMES.length).toBeGreaterThan(100);
 
     for (const reel of REEL_KEYS) {
       const problems = await page
@@ -509,12 +510,15 @@ for (const width of [320, 360, 375, 390]) {
           const context = document.createElement("canvas").getContext("2d");
           if (!context) return ["no canvas"];
           context.font = getComputedStyle(label).font;
+          const room =
+            label.clientWidth -
+            2 * Number.parseFloat(getComputedStyle(label).paddingLeft);
           return seed.flatMap((name) => {
             label.textContent = name;
             // A word wider than the label would be split; a third line is cut off.
             const split = name
               .split(/[ -]/)
-              .some((w) => context.measureText(w).width > label.clientWidth);
+              .some((w) => context.measureText(w).width > room);
             const clipped = label.scrollHeight > label.clientHeight + 1;
             return split || clipped ? [name] : [];
           });

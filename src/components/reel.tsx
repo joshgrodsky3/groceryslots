@@ -298,9 +298,10 @@ function Row({
       style={{ height: ROW_PX }}
     >
       <IngredientIcon className={ICON} ingredient={item} />
+      {/* Side room only where the reel can spare it: the narrowest need every pixel. */}
       <span
         data-testid={nameTestId}
-        className="line-clamp-2 h-[2.5em] w-full break-words text-balance text-center text-[length:clamp(11px,14cqw,17px)] font-bold leading-tight"
+        className="line-clamp-2 h-[2.5em] w-full px-[clamp(0px,100cqw_-_76px,4px)] break-words text-balance text-center text-[length:clamp(11px,14cqw,17px)] font-bold leading-tight"
       >
         {item.name}
       </span>
