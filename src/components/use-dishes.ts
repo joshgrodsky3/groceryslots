@@ -104,8 +104,8 @@ export function useDishes(
     return () => window.clearInterval(timer);
   }, [load, live]);
 
-  /** Uploads (or retakes) your photo. Once both are in, judging starts. */
-  async function addPhoto(file: File, cooks: number): Promise<boolean> {
+  /** Uploads (or retakes) your photo. The database starts judging once both are in. */
+  async function addPhoto(file: File, _cooks: number): Promise<boolean> {
     if (!roundId || !me) return false;
     const supabase = createClient();
     const path = `${roundId}/${me}.jpg`;
@@ -123,17 +123,6 @@ export function useDishes(
         { onConflict: "round_id,cook_id" },
       );
     if (error) return false;
-    const { data } = await supabase
-      .from("dishes")
-      .select("id")
-      .eq("round_id", roundId);
-    if ((data?.length ?? 0) >= cooks) {
-      await supabase
-        .from("rounds")
-        .update({ status: "judging" })
-        .eq("id", roundId)
-        .eq("status", "cooking");
-    }
     // A retake has the same path, so drop the old address.
     setState({ ...EMPTY, roundId: null });
     await load();
@@ -157,15 +146,10 @@ export function useDishes(
 
   async function startTimer(minutes: number): Promise<boolean> {
     if (!roundId) return false;
-    const { error } = await createClient()
-      .from("rounds")
-      .update({
-        status: "cooking",
-        started_at: new Date().toISOString(),
-        timer_minutes: minutes,
-      })
-      .eq("id", roundId)
-      .is("started_at", null);
+    const { error } = await createClient().rpc("start_timer", {
+      p_round: roundId,
+      p_minutes: minutes,
+    });
     return !error;
   }
 
