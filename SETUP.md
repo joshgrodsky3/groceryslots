@@ -55,7 +55,7 @@ For a **new** project (to update a running one, see [Updating a live project](#u
    npx supabase db push
    ```
 
-2. Load the ingredients: paste `supabase/seed.sql` into the Supabase **SQL Editor** and click **Run**. **Table Editor > ingredients** should show 140 rows.
+2. Load the ingredients: paste `supabase/seed.sql` into the Supabase **SQL Editor** and click **Run**. **Table Editor > ingredients** should show 240 rows.
 
 ## 4. Deploy on Vercel (about 3 minutes)
 
@@ -69,7 +69,7 @@ From now on, every push to `main` redeploys the site, and every pull request get
 ## 5. Verify (about 1 minute)
 
 - [ ] The GitHub Actions run for `main` is green
-- [ ] The Supabase `ingredients` table has 140 rows
+- [ ] The Supabase `ingredients` table has 240 rows
 - [ ] On the Vercel URL, you can create a kitchen and pull the lever
 
 ## Updating a live project
@@ -86,6 +86,10 @@ If you manage migrations with the CLI, record them afterwards:
 ```bash
 npx supabase migration repair --status applied 20261223120000 20261223130000 20261223140000
 ```
+
+### Changing the ingredients
+
+Edit `supabase/seed.sql`, add a drawing for each new name (`public/sprites/` and `src/lib/spin/sprites.json`), deploy, then run the seed file again in the SQL Editor. It adds new names and updates existing ones, but removes nothing.
 
 ## Database tests
 
@@ -105,7 +109,7 @@ bash supabase/tests/concurrency.sh    # both cooks acting at the same moment
 | `src/app/` | Pages and server actions |
 | `src/components/`, `src/lib/` | The slot machine, the cook-off and their logic |
 | `supabase/migrations/` | Tables, policies and the functions that run a round |
-| `supabase/seed.sql` | 140 ingredients |
+| `supabase/seed.sql` | 240 ingredients, 60 per category |
 | `supabase/tests/` | Database tests |
 | `.github/workflows/` | CI, and the job that keeps Supabase awake |
 | `docs/` | Implementation plan |
