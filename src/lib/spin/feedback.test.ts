@@ -298,3 +298,66 @@ describe("sound", () => {
     }).not.toThrow();
   });
 });
+
+describe("rolling", () => {
+  /** Ten ticks, a tenth of a second apart. */
+  const ticks = (n: number) =>
+    n < 10 ? { at: n / 10, reel: n % 3 } : undefined;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stays silent until a tap has started the audio", () => {
+    vi.useFakeTimers();
+    const { Constructor, instances } = makeFakeAudioContextClass();
+    vi.stubGlobal("AudioContext", Constructor);
+    const feedback = createFeedback();
+    feedback.notch();
+    feedback.roll(ticks);
+    vi.advanceTimersByTime(2000);
+    expect(instances).toHaveLength(0);
+  });
+
+  it("plays each tick once, then stops by itself", () => {
+    vi.useFakeTimers();
+    const { Constructor, instances } = makeFakeAudioContextClass();
+    vi.stubGlobal("AudioContext", Constructor);
+    const feedback = createFeedback();
+    feedback.pull();
+    const before = instances[0].oscillators.length;
+    feedback.roll(ticks);
+    vi.advanceTimersByTime(5000);
+    expect(instances[0].oscillators.length - before).toBe(10);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops at once when told to, and when muted", () => {
+    vi.useFakeTimers();
+    const { Constructor, instances } = makeFakeAudioContextClass();
+    vi.stubGlobal("AudioContext", Constructor);
+    vi.stubGlobal("localStorage", makeStorage());
+    const feedback = createFeedback();
+    feedback.pull();
+    feedback.roll(ticks);
+    vi.advanceTimersByTime(300);
+    feedback.stopRoll();
+    const stopped = instances[0].oscillators.length;
+    vi.advanceTimersByTime(2000);
+    expect(instances[0].oscillators.length).toBe(stopped);
+
+    feedback.setMuted(true);
+    feedback.roll(ticks);
+    vi.advanceTimersByTime(2000);
+    expect(instances[0].oscillators.length).toBe(stopped);
+  });
+
+  it("wakes audio that iOS interrupted", () => {
+    const { Constructor, instances } = makeFakeAudioContextClass("interrupted");
+    vi.stubGlobal("AudioContext", Constructor);
+    const feedback = createFeedback();
+    feedback.pull();
+    feedback.pull();
+    expect(instances[0].resume).toHaveBeenCalled();
+  });
+});

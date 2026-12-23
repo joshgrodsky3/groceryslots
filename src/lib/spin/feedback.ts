@@ -42,13 +42,23 @@ type AudioGlobals = {
 };
 
 /** Peak gain per blip. Each sound is one or two blips, so the total stays under 0.15. */
-const PULL_PEAK = 0.12;
+const PULL_PEAK = 0.13;
+const NOTCH_PEAK = 0.05;
+/** Quiet, because dozens of these overlap while three reels turn. */
+const TICK_PEAK = 0.035;
 const LAND_PEAK = 0.08;
 const DONE_PEAK = 0.1;
 
 /** Pitch of the first land sound; each reel index adds LAND_STEP_HZ. */
 const LAND_BASE_HZ = 520;
 const LAND_STEP_HZ = 130;
+
+/** Pitch of a passing symbol; each reel is a little higher than the last. */
+const TICK_BASE_HZ = 1250;
+const TICK_STEP_HZ = 170;
+/** Ticks are queued this far ahead, topped up more often than they run out. */
+const TICK_AHEAD_S = 0.12;
+const TICK_CHECK_MS = 50;
 
 const VIBRATE_PULL_MS = 20;
 const VIBRATE_LAND_MS = 12;
@@ -124,7 +134,8 @@ export function createFeedback(): Feedback {
   /** Creates the AudioContext on first use (inside a user gesture) and resumes it if suspended. */
   const getContext = (): AudioContextLike | null => {
     if (context !== null) {
-      if (context.state === "suspended") {
+      // Also "interrupted", where iOS leaves it after a call or a switch of app.
+      if (context.state !== "running") {
         context.resume().catch(() => {
           // Autoplay policy refused: stay silent.
         });
@@ -163,6 +174,20 @@ export function createFeedback(): Feedback {
     }
   };
 
+  /**
+   * For sounds outside a tap: only when audio is already running. Otherwise a
+   * phone that has not been touched yet would save them up and play them late.
+   */
+  const ifPlaying = (play: (audio: AudioContextLike) => void): void => {
+    if (context?.state === "running") sound(play);
+  };
+
+  let rollTimer: ReturnType<typeof setInterval> | undefined;
+  const stopRoll = (): void => {
+    clearInterval(rollTimer);
+    rollTimer = undefined;
+  };
+
   const vibrate = (pattern: number | number[]): void => {
     if (isMuted()) {
       return;
@@ -183,16 +208,72 @@ export function createFeedback(): Feedback {
     pull: () => {
       vibrate(VIBRATE_PULL_MS);
       sound((audio) => {
+        // A click and a clunk. Phone speakers lose anything much under 300 Hz.
         playTone(audio, {
           at: 0,
-          fromHz: 160,
-          toHz: 70,
-          duration: 0.14,
+          fromHz: 1100,
+          toHz: 420,
+          duration: 0.06,
+          peak: NOTCH_PEAK,
+          wave: "square",
+        });
+        playTone(audio, {
+          at: 0.06,
+          fromHz: 620,
+          toHz: 300,
+          duration: 0.18,
           peak: PULL_PEAK,
           wave: "triangle",
         });
       });
     },
+
+    notch: () => {
+      ifPlaying((audio) => {
+        playTone(audio, {
+          at: 0,
+          fromHz: 900,
+          toHz: 600,
+          duration: 0.03,
+          peak: NOTCH_PEAK,
+          wave: "square",
+        });
+      });
+    },
+
+    roll: (ticks) => {
+      stopRoll();
+      const began = Date.now();
+      let n = 0;
+      const topUp = () => {
+        const elapsed = (Date.now() - began) / 1000;
+        let tick = ticks(n);
+        while (tick && tick.at < elapsed + TICK_AHEAD_S) {
+          const { at, reel } = tick;
+          // A phone that was asleep skips what it missed.
+          if (at >= elapsed) {
+            const hz = TICK_BASE_HZ + reel * TICK_STEP_HZ;
+            ifPlaying((audio) => {
+              playTone(audio, {
+                at: at - elapsed,
+                fromHz: hz,
+                toHz: hz * 0.6,
+                duration: 0.03,
+                peak: TICK_PEAK,
+                wave: "triangle",
+              });
+            });
+          }
+          n += 1;
+          tick = ticks(n);
+        }
+        if (!tick) stopRoll();
+      };
+      rollTimer = setInterval(topUp, TICK_CHECK_MS);
+      topUp();
+    },
+
+    stopRoll,
 
     land: (reelIndex: number) => {
       const index = Number.isFinite(reelIndex)

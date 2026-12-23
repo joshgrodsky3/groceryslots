@@ -17,6 +17,8 @@ export const LEVER = {
 
 /** Release at or past this progress to pull. */
 export const PULL_THRESHOLD = 0.65;
+/** Clicks felt between rest and the pull. */
+export const NOTCHES = 4;
 /** A press that never strays further than this (CSS px) is a tap. */
 export const TAP_SLOP_PX = 8;
 /** How much bigger the ball looks mid-swing, when it is nearest the viewer. */
@@ -44,6 +46,11 @@ export function dragProgress(
 
 export function isArmed(progress: number): boolean {
   return progress >= PULL_THRESHOLD;
+}
+
+/** Notches passed so far. The last one is the point where letting go will pull. */
+export function notchAt(progress: number): number {
+  return Math.min(NOTCHES, Math.floor((progress / PULL_THRESHOLD) * NOTCHES));
 }
 
 /** What letting go means: a tap, a real pull, or nothing. */

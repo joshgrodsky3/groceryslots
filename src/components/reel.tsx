@@ -11,6 +11,13 @@ import {
 import { LockIcon } from "@/components/icons";
 import { IngredientIcon } from "@/components/ingredient-icon";
 import { type StripItem, WAITING_FILLER } from "@/lib/spin/filler";
+import {
+  HANDOVER_EASE,
+  HANDOVER_SLOPE,
+  loopsFor,
+  START_EASE,
+  TRAVEL_SHARE,
+} from "@/lib/spin/roll";
 import sprites from "@/lib/spin/sprites.json";
 import {
   BUTTON_NAMES,
@@ -28,13 +35,6 @@ const ROW_PX = 148;
 const SPARE_ROWS = 2;
 /** How far the strip overshoots its resting place before settling back. */
 const OVERSHOOT_PX = 14;
-/** Share of spinMs spent travelling; the rest settles the overshoot. */
-const TRAVEL_SHARE = 0.88;
-/** A reel pulled from rest builds up speed. */
-const START_EASE = [0.3, 0.1, 0.4, 1] as const;
-/** One already rolling while the server answered must not slow down first. */
-const HANDOVER_EASE = [0.25, 0.3, 0.4, 1] as const;
-const HANDOVER_SLOPE = HANDOVER_EASE[1] / HANDOVER_EASE[0];
 /** Reduced motion: short fade before the result is shown. */
 const REDUCED_SETTLE_MS = 200;
 
@@ -367,9 +367,6 @@ function RestingStrip({
     </Strip>
   );
 }
-
-/** A longer spin travels further, so every reel moves at about the same speed. */
-const loopsFor = (spinMs: number) => Math.max(1, Math.round(spinMs / 1500));
 
 /** Rows roll downward in an endless loop until the result arrives. */
 function WaitingStrip({

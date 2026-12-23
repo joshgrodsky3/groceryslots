@@ -12,6 +12,7 @@ import {
   isArmed,
   LEVER,
   leverPose,
+  notchAt,
   releaseOutcome,
 } from "@/lib/spin/lever";
 import { GOLD, RED } from "@/lib/spin/palette";
@@ -36,10 +37,14 @@ type Drag = {
   furthest: number;
   /** Rendered px per view unit. */
   scale: number;
+  /** Notches already clicked past. */
+  notch: number;
 };
 
 type LeverProps = {
   onPull: () => void;
+  /** Called at each notch on the way down, while dragging. */
+  onNotch?: () => void;
   disabled: boolean;
   /** true while a spin is running, however it was started. */
   engaged: boolean;
@@ -49,7 +54,7 @@ type LeverProps = {
  * A pull-down lever for pointers only. It is hidden from assistive tech on
  * purpose: the "Pull the lever" button is the keyboard and screen-reader control.
  */
-export function Lever({ onPull, disabled, engaged }: LeverProps) {
+export function Lever({ onPull, onNotch, disabled, engaged }: LeverProps) {
   const reduce = useReducedMotion() === true;
   const id = useId();
   const progress = useMotionValue(0);
@@ -121,6 +126,7 @@ export function Lever({ onPull, disabled, engaged }: LeverProps) {
       startProgress: progress.get(),
       furthest: 0,
       scale: width / LEVER.width,
+      notch: notchAt(progress.get()),
     };
   }
 
@@ -134,6 +140,9 @@ export function Lever({ onPull, disabled, engaged }: LeverProps) {
       Math.hypot(event.clientX - current.startX, dy),
     );
     progress.set(dragProgress(current.startProgress, dy, current.scale));
+    const notch = notchAt(progress.get());
+    if (notch > current.notch) onNotch?.();
+    current.notch = notch;
     return current;
   }
 

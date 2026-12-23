@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { castVote, endRound, lockReel, spinRound } from "@/app/actions/round";
 import { spin } from "@/app/actions/spin";
@@ -16,6 +17,7 @@ import { setSolo, useSolo } from "@/lib/kitchen/solo";
 import { createFeedback } from "@/lib/spin/feedback";
 import { gameReducer, initialGameState, lockedIds } from "@/lib/spin/game";
 import { PALETTE_VARS } from "@/lib/spin/palette";
+import { landingTicks, waitingTicks } from "@/lib/spin/roll";
 import { canToggleLock, isVoting, type Vote } from "@/lib/spin/round";
 import { clearRound, loadRound, saveRound } from "@/lib/spin/round-storage";
 import {
@@ -49,6 +51,7 @@ export function SlotMachine() {
   const [feedback] = useState<Feedback>(createFeedback);
   // Synchronous guard so a double click cannot start two spins before React re-renders.
   const inFlight = useRef(false);
+  const reduce = useReducedMotion() === true;
   const previousPhase = useRef(state.phase);
   const solo = useSolo();
   // Clearing a solo round takes two taps, as in a kitchen.
@@ -87,6 +90,24 @@ export function SlotMachine() {
     }
     previousPhase.current = state.phase;
   }, [state.phase, state.error, feedback]);
+
+  // Reels that waited for the server are already at speed when they start to land.
+  const waited = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a reel landing must not restart the ticking
+  useEffect(() => {
+    if (state.phase !== "spinning" || reduce) {
+      waited.current = false;
+      return;
+    }
+    const turning = [0, 1, 2].filter((i) => state.spinningReels[i]);
+    feedback.roll(
+      state.awaiting
+        ? waitingTicks(turning, SPIN_MS)
+        : landingTicks(turning, SPIN_MS, waited.current),
+    );
+    waited.current = state.awaiting;
+    return feedback.stopRoll;
+  }, [state.phase, state.awaiting, reduce, feedback]);
 
   const landed = state.phase === "landed";
   const spinning = state.phase === "spinning";
@@ -326,6 +347,7 @@ export function SlotMachine() {
           <div className="flex items-center">
             <Lever
               onPull={handleSpin}
+              onNotch={feedback.notch}
               disabled={leverDisabled}
               engaged={spinning}
             />
