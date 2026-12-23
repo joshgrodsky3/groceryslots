@@ -12,6 +12,7 @@ import { Results, resultsReady } from "@/components/results";
 import { keptMessage, RoundVote } from "@/components/round-vote";
 import { useDishes } from "@/components/use-dishes";
 import { useSharedRound } from "@/components/use-shared-round";
+import { setSolo, useSolo } from "@/lib/kitchen/solo";
 import { createFeedback } from "@/lib/spin/feedback";
 import { gameReducer, initialGameState, lockedIds } from "@/lib/spin/game";
 import { PALETTE_VARS } from "@/lib/spin/palette";
@@ -49,6 +50,7 @@ export function SlotMachine() {
   // Synchronous guard so a double click cannot start two spins before React re-renders.
   const inFlight = useRef(false);
   const previousPhase = useRef(state.phase);
+  const solo = useSolo();
   // Clearing a solo round takes two taps, as in a kitchen.
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -57,7 +59,7 @@ export function SlotMachine() {
     return () => window.clearTimeout(timer);
   }, [armed]);
   const { shared, kitchen, activity, lastRoundId, round, announce, move } =
-    useSharedRound(dispatch, state.phase === "spinning");
+    useSharedRound(dispatch, state.phase === "spinning", !solo);
 
   // Restored after mount, so the first client render matches the server's.
   useEffect(() => {
@@ -392,6 +394,7 @@ export function SlotMachine() {
           className={beside}
           me={me}
           onNewRound={newRound}
+          onSolo={() => setSolo(true)}
           onVote={vote}
           partner={partner}
           partnerHere={!!kitchen?.partnerHere}

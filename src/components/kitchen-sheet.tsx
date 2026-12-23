@@ -19,7 +19,7 @@ export const SheetOpenContext = createContext(false);
 const TRIGGER =
   "inline-flex min-h-11 items-center rounded-full border-2 border-mist/60 px-6 text-base font-semibold group-has-[[data-kitchen]]/main:hidden max-[359px]:group-has-[[data-with-lever]]/main:-translate-x-[22px]";
 
-function setOpen(open: boolean) {
+export function setOpen(open: boolean) {
   // Next keeps useSearchParams in sync with the native history API.
   window.history.replaceState(null, "", open ? "?kitchen=open" : "/");
 }

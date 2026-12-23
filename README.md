@@ -1,6 +1,17 @@
 # Grocery Slots
 
-A slot-machine cooking challenge for two. Pull the lever: three reels land on random grocery ingredients, and both cooks must use all three.
+**Play it: [groceryslots.vercel.app](https://groceryslots.vercel.app)**
+
+A slot-machine cooking challenge for two. Pull the lever, three reels land on random grocery ingredients, and both cooks must use all three.
+
+![Three phone screens: the reels spinning, two cooks voting on strawberries, lobster tails and gummy bears, and the cooking timer](docs/screenshot.png)
+
+- **A lever you can pull.** Drag it down by touch or mouse. There is a normal button for keyboards and screen readers.
+- **Two phones, one round.** Share a kitchen by invite link, no account needed. Each cook gets one lock, then you vote to keep or re-roll.
+- **A cook-off.** Start the timer, add a photo of your dish and score each other. Scores stay hidden until both are in.
+- **Fair by design.** The database picks the ingredients and runs the round, so neither cook can choose their own.
+- **Solo mode.** Roll on your own as often as you like, with or without a kitchen.
+- **240 ingredients**, 60 per category with the same difficulty mix, each with its own drawing.
 
 ## Stack
 

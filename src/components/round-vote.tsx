@@ -29,6 +29,7 @@ export function RoundVote({
   partnerHere,
   onVote,
   onNewRound,
+  onSolo,
   className,
 }: {
   round: Round;
@@ -38,6 +39,7 @@ export function RoundVote({
   partnerHere: boolean;
   onVote: (vote: Vote) => void;
   onNewRound: () => void;
+  onSolo: () => void;
   /** Width, to line the buttons up with the machine. */
   className: string;
 }) {
@@ -98,17 +100,25 @@ export function RoundVote({
       ) : null}
       {/* While your partner is around, scrapping a round would skip their vote. */}
       {!voting || !partnerHere ? (
-        <button
-          type="button"
-          onClick={() => (armed ? onNewRound() : setArmed(true))}
-          className={voting ? TEXT_LINK : `${BUTTER} w-full`}
-        >
-          {armed
-            ? partner
-              ? "Tap again to clear it for both"
-              : "Tap again to clear"
-            : BUTTON_NAMES.newRound}
-        </button>
+        <div className="flex w-full flex-wrap items-center justify-center">
+          <button
+            type="button"
+            onClick={() => (armed ? onNewRound() : setArmed(true))}
+            className={voting ? TEXT_LINK : `${BUTTER} w-full`}
+          >
+            {armed
+              ? partner
+                ? "Tap again to clear it for both"
+                : "Tap again to clear"
+              : BUTTON_NAMES.newRound}
+          </button>
+          {/* Nobody to vote with, so offer a way to keep rolling. */}
+          {partnerHere || armed ? null : (
+            <button type="button" onClick={onSolo} className={TEXT_LINK}>
+              Play solo
+            </button>
+          )}
+        </div>
       ) : null}
     </div>
   );
