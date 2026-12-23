@@ -29,6 +29,7 @@ export function RoundVote({
   partnerHere,
   onVote,
   onNewRound,
+  className,
 }: {
   round: Round;
   voting: boolean;
@@ -37,6 +38,8 @@ export function RoundVote({
   partnerHere: boolean;
   onVote: (vote: Vote) => void;
   onNewRound: () => void;
+  /** Width, to line the buttons up with the machine. */
+  className: string;
 }) {
   // Clearing a round takes two taps.
   const [armed, setArmed] = useState(false);
@@ -71,7 +74,9 @@ export function RoundVote({
 
   return (
     // Stays at the bottom of the screen, so voting never needs a scroll.
-    <div className="sticky bottom-0 z-10 flex w-full flex-col items-center gap-2 bg-cobalt pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <div
+      className={`sticky bottom-0 z-10 flex flex-col items-center gap-2 bg-cobalt pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${className}`}
+    >
       <p aria-live="polite" className="min-h-6 text-center text-base">
         {message}
       </p>

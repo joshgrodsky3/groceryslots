@@ -1,16 +1,12 @@
 "use server";
 
-import { pickReels } from "@/lib/spin/pick";
-import { loadPool } from "@/lib/spin/pool";
 import {
   activeRound,
-  isVoting,
   ROUND_COLUMNS,
   type Round,
   type RoundResponse,
   type Vote,
 } from "@/lib/spin/round";
-import { type LockedIds, MAX_RESPINS } from "@/lib/spin/types";
 import { createClient } from "@/lib/supabase/server";
 
 const FAILED: RoundResponse = {
@@ -51,21 +47,14 @@ async function loadRound() {
 /** Pulls for a new round. Later rolls happen by vote. */
 export async function spinRound(): Promise<RoundResponse> {
   const loaded = await loadRound();
-  const pool = loaded && (await loadPool());
-  if (!loaded || !pool) return FAILED;
+  if (!loaded) return FAILED;
   const { supabase, kitchenId, round } = loaded;
   if (round) return { ok: true, round };
 
-  const ids = pickReels(pool, [null, null, null]).map((r) => r.ingredient.id);
-  const { data, error } = await supabase
-    .from("rounds")
-    .insert({
-      kitchen_id: kitchenId,
-      ingredient_ids: ids,
-      respins_left: MAX_RESPINS,
-    })
-    .select(ROUND_COLUMNS)
-    .single();
+  // The database picks, and hands back your partner's round if they pulled first.
+  const { data, error } = await supabase.rpc("start_round", {
+    p_kitchen: kitchenId,
+  });
   return error ? FAILED : { ok: true, round: data as Round };
 }
 
@@ -86,36 +75,18 @@ export async function lockReel(
   return error ? FAILED : { ok: true, round: data as Round };
 }
 
-/** Records your vote, and rolls again if that made it unanimous. */
+/** Records your vote. The database rolls again if that made it unanimous. */
 export async function castVote(vote: Vote): Promise<RoundResponse> {
   if (vote !== "keep" && vote !== "reroll") return FAILED;
   const loaded = await loadRound();
   if (!loaded?.round) return FAILED;
   const { supabase, round } = loaded;
 
-  const cast = await supabase.rpc("cast_round_vote", {
+  const { data, error } = await supabase.rpc("cast_round_vote", {
     p_round: round.id,
     p_vote: vote,
-  });
-  if (cast.error) return FAILED;
-  const voted = cast.data as Round;
-  if (
-    !isVoting(voted) ||
-    Object.values(voted.votes).some((v) => v !== "reroll")
-  ) {
-    return { ok: true, round: voted };
-  }
-
-  const pool = await loadPool();
-  if (!pool) return FAILED;
-  const keep = (i: number) =>
-    voted.locked_by[i] ? voted.ingredient_ids[i] : null;
-  const locked: LockedIds = [keep(0), keep(1), keep(2)];
-  // The database only applies these if every cook voted to re-roll.
-  const { data, error } = await supabase.rpc("apply_reroll", {
-    p_round: voted.id,
-    p_ids: pickReels(pool, locked).map((r) => r.ingredient.id),
-    p_respins: voted.respins_left,
+    // So a late retry cannot count against a roll you have not seen.
+    p_respins: round.respins_left,
   });
   return error ? FAILED : { ok: true, round: data as Round };
 }
@@ -127,9 +98,6 @@ export async function endRound(): Promise<RoundResponse> {
   const { supabase, round } = loaded;
   if (!round) return { ok: true, round: null };
 
-  const { error } = await supabase
-    .from("rounds")
-    .update({ status: "done" })
-    .eq("id", round.id);
+  const { error } = await supabase.rpc("clear_table", { p_round: round.id });
   return error ? FAILED : { ok: true, round: null };
 }

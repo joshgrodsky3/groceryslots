@@ -143,3 +143,51 @@ describe("pickReels", () => {
     }
   });
 });
+
+describe("pickReels with avoid", () => {
+  it("never lands an unlocked reel on an avoided id", () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const reels = pickReels(
+        FIXTURE_POOL,
+        [null, null, null],
+        seededRng(seed),
+        [[1, 2, 3], [5, 6], [9]],
+      );
+      expect(reels[0].ingredient.id).toBe(4);
+      expect([7, 8]).toContain(reels[1].ingredient.id);
+      expect(reels[2].ingredient.id).not.toBe(9);
+    }
+  });
+
+  it("ignores the avoid list only for a reel it would empty", () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const reels = pickReels(
+        FIXTURE_POOL,
+        [null, null, null],
+        seededRng(seed),
+        [[1, 2, 3, 4], [5, 6, 7], []],
+      );
+      expect(REEL_CATEGORIES.produce).toContain(reels[0].ingredient.category);
+      expect(reels[1].ingredient.id).toBe(8);
+    }
+  });
+
+  it("lets a valid lock win over avoid", () => {
+    const reels = pickReels(FIXTURE_POOL, [2, null, null], seededRng(1), [
+      [2],
+      [],
+      [],
+    ]);
+    expect(reels[0].ingredient.id).toBe(2);
+  });
+
+  it("may still scroll avoided items past in the strip", () => {
+    const reels = pickReels(FIXTURE_POOL, [null, null, null], seededRng(1), [
+      [1, 2, 3],
+      [],
+      [],
+    ]);
+    expect(reels[0].strip.length).toBe(STRIP_LENGTH);
+    expect(reels[0].strip.some((f) => f.id <= 3)).toBe(true);
+  });
+});

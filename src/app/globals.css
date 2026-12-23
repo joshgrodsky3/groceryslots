@@ -30,6 +30,120 @@ body {
   outline-color: var(--color-navy);
 }
 
+/* The gold machine. Colours come from PALETTE_VARS. */
+@layer components {
+  /* Alternating light and dark bands are what make flat gold read as polished. */
+  .cabinet {
+    position: relative;
+    border: 1px solid var(--gold-edge);
+    border-radius: 16px;
+    background: linear-gradient(
+      165deg,
+      var(--gold-shine) 0%,
+      var(--gold-light) 14%,
+      var(--gold-mid) 38%,
+      var(--gold-light) 54%,
+      var(--gold-mid) 78%,
+      var(--gold-dark) 100%
+    );
+    box-shadow:
+      inset 0 2px 0 var(--gold-shine),
+      inset 0 -3px 0 var(--gold-dark),
+      0 10px 22px rgb(0 0 0 / 0.32);
+  }
+
+  /* Inner bevel: a groove just inside the edge. */
+  .cabinet::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border: 1px solid;
+    border-color: var(--gold-dark) var(--gold-light) var(--gold-shine);
+    border-radius: 13px;
+    pointer-events: none;
+  }
+
+  /* One dark recess: neighbouring cells touch, split by a gold divider. */
+  .reel-recess {
+    background: var(--ink-strong);
+    box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.6);
+  }
+
+  li:first-child .reel-recess {
+    border-radius: 8px 0 0 8px;
+  }
+
+  li:last-child .reel-recess {
+    border-radius: 0 8px 8px 0;
+  }
+
+  li + li .reel-recess {
+    border-left: 2px solid var(--gold-light);
+  }
+
+  .reel-face {
+    background: linear-gradient(
+      var(--cream-base),
+      var(--cream-light) 50%,
+      var(--cream-base)
+    );
+    color: var(--ink-strong);
+  }
+
+  /* Curves the face like a drum. It stops short of the middle, where the result sits. */
+  .reel-shade {
+    background: linear-gradient(
+      color-mix(in srgb, var(--gold-edge) 70%, transparent),
+      color-mix(in srgb, var(--gold-mid) 28%, transparent) 9%,
+      transparent 20%,
+      transparent 80%,
+      color-mix(in srgb, var(--gold-mid) 28%, transparent) 91%,
+      color-mix(in srgb, var(--gold-edge) 70%, transparent)
+    );
+  }
+
+  /* A physical "hold" button: raised until pressed. */
+  .hold {
+    border: 1px solid var(--gold-edge);
+    background: linear-gradient(var(--cream-light), var(--gold-light));
+    color: var(--ink-strong);
+    box-shadow: 0 3px 0 var(--gold-edge);
+  }
+
+  /* Your own lock: pressed in and lit red. */
+  .hold-yours {
+    transform: translateY(2px);
+    border: 1px solid var(--red-dark);
+    background: linear-gradient(var(--red-dark), var(--red-mid));
+    color: #fff;
+    box-shadow: 0 1px 0 var(--gold-edge);
+  }
+
+  /* Your partner's: pressed, but pale with a dark rim, so it differs without colour. */
+  .hold-theirs {
+    transform: translateY(2px);
+    border: 2px solid var(--ink-strong);
+    background: var(--cream-light);
+    color: var(--ink-strong);
+  }
+
+  /* The empty socket a hold button sits in while there is nothing to hold. */
+  .hold-socket {
+    background: color-mix(in srgb, var(--gold-edge) 22%, transparent);
+    box-shadow:
+      inset 0 2px 3px color-mix(in srgb, var(--gold-edge) 60%, transparent),
+      0 1px 0 var(--gold-shine);
+  }
+}
+
+/* The whole reel column is a button; two rings so one shows on gold, cream and the recess. */
+.reel-toggle:focus-visible {
+  outline: 3px solid var(--color-navy);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 6px var(--color-enamel);
+  border-radius: 8px;
+}
+
 ::selection {
   background: var(--color-butter);
   color: var(--color-navy);

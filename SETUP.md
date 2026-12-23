@@ -1,22 +1,15 @@
 # Setup
 
-The app scaffold, database schema, seed data and CI workflow are already in the repo. These steps need your own accounts on GitHub, Supabase and Vercel, so only you can do them. Plan on about 20 minutes.
+From a clone to a live site. You need your own GitHub, Supabase and Vercel accounts. Plan on about 20 minutes.
 
 ## Before you start (about 2 minutes)
 
-Run these once. Use the email address on your GitHub account:
+You need Git, Node 22 or newer and pnpm. On macOS:
 
 ```bash
 brew install node@22
-git config --global user.name "Your Name"
-git config --global user.email "you@example.com"
-```
-
-Homebrew does not put `node@22` on your PATH. Add it, then install pnpm (recent Node builds no longer include corepack):
-
-```bash
-echo 'export PATH="$(brew --prefix node@22)/bin:$PATH"' >> ~/.bash_profile   # zsh users: ~/.zshrc
-source ~/.bash_profile
+echo 'export PATH="$(brew --prefix node@22)/bin:$PATH"' >> ~/.zshrc   # bash users: ~/.bash_profile
+source ~/.zshrc
 node --version              # should print v22.x
 npm install -g pnpm@10.28.0
 ```
@@ -25,102 +18,94 @@ If you use nvm instead, run `nvm install 22`, then the same `npm install -g pnpm
 
 ## 1. Run it locally (about 3 minutes)
 
-1. Open Terminal and run:
+Fork https://github.com/joshgrodsky3/groceryslots on GitHub (Vercel deploys from your copy), then:
+
+```bash
+git clone https://github.com/<your-username>/groceryslots.git
+cd groceryslots
+pnpm install
+pnpm dev
+```
+
+Open http://localhost:3000. The page loads before Supabase is set up; spinning and kitchens need the next two sections.
+
+## 2. Create the Supabase project (about 5 minutes)
+
+1. Sign up at supabase.com, click **New project** and pick a region near you. Save the database password in a password manager; you need it in section 3.
+2. Open **Authentication > Sign In / Providers** and turn on **Allow anonymous sign-ins**. Cooks sign in with just a name, so kitchens fail without this.
+3. Click **Connect** at the top of the dashboard, or open **Project Settings > API Keys**. Copy the **Project URL** and the **publishable key** (older projects call it the anon key).
+4. Create your local env file, paste the two values after the `=` signs, then restart `pnpm dev`:
 
    ```bash
-   cd ~/Desktop/claudework/grocery-slots
-   pnpm install
-   pnpm dev
-   ```
-
-2. Open http://localhost:3000. The page works now, before Supabase is set up.
-
-## 2. Put it on GitHub (about 3 minutes)
-
-1. On github.com, create an empty repo named `grocery-slots`. Do not add a README, .gitignore or license.
-2. In Terminal, run these. Replace `<your-username>` with your GitHub username.
-
-   ```bash
-   cd ~/Desktop/claudework/grocery-slots
-   mkdir -p .github/workflows && mv ci.yml.move-me .github/workflows/ci.yml   # first time only
-   git init -b main
-   git add .
-   git commit -m "Week 1: scaffold, schema, CI"
-   git remote add origin https://github.com/joshgrodsky3/groceryslots.git
-   git push -u origin main
-   ```
-
-   If Git asks you to sign in, use your GitHub login. GitHub wants a personal access token in place of a password.
-3. On github.com, open the repo's **Actions** tab. CI should go green. It can take a few minutes.
-
-## 3. Create the Supabase project (about 5 minutes)
-
-1. Sign up at supabase.com, click **New project**, and name it `grocery-slots`. Pick a US region close to Texas. Generate a strong database password and save it in a password manager; you need it in section 4.
-2. Click **Connect** at the top of the project dashboard, or open **Project Settings > API Keys**. Copy the **Project URL** and the **publishable key**. Older projects show it as the anon key; use that value instead.
-3. In Terminal, create your local env file and open it:
-
-   ```bash
-   cd ~/Desktop/claudework/grocery-slots
    cp .env.example .env.local
-   open -e .env.local
    ```
-
-4. Paste the two values after the `=` signs, then save. Each line looks like `NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co`. If `pnpm dev` was running, restart it.
 
 - Never commit `.env.local`. Git ignores it, so keep it that way.
-- Never use the service-role or secret key. Never put any key in a variable whose name starts with `NEXT_PUBLIC_`, because those values reach every visitor's browser.
+- Never use the service-role or secret key. Anything in a variable starting with `NEXT_PUBLIC_` reaches every visitor's browser.
 
-## 4. Apply the schema (about 5 minutes)
+## 3. Apply the schema (about 5 minutes)
 
-1. Sign in to the Supabase CLI. Homebrew can't install it on macOS 14, so run it through npx (no install needed):
+For a **new** project (to update a running one, see [Updating a live project](#updating-a-live-project)):
+
+1. Link the repo to your project and create the tables. The project ref is the part of the Project URL before `.supabase.co`:
 
    ```bash
-   cd ~/Desktop/claudework/grocery-slots
    npx supabase login
-   ```
-
-2. Set up the repo. Answer any `supabase init` prompts with the defaults. It adds `supabase/config.toml`:
-
-   ```bash
-   npx supabase init
-   ```
-
-3. Link to your project, then create the tables and policies. The project ref is the part of the Project URL before `.supabase.co`. The link command asks for the database password from section 3:
-
-   ```bash
    npx supabase link --project-ref <project-ref>
    npx supabase db push
    ```
 
-4. Load the seed data. Run the command below, paste the output into the Supabase **SQL Editor**, and click **Run**. Then open **Table Editor**, select `ingredients`, and confirm it shows 145 rows.
+2. Load the ingredients: paste `supabase/seed.sql` into the Supabase **SQL Editor** and click **Run**. **Table Editor > ingredients** should show 140 rows.
 
-   ```bash
-   pbcopy < supabase/seed.sql
-   ```
+## 4. Deploy on Vercel (about 3 minutes)
 
-Fallback without the CLI: in the SQL Editor, paste and run `supabase/migrations/20261025120000_init.sql`, then `supabase/seed.sql`.
-
-## 5. Deploy on Vercel (about 3 minutes)
-
-1. Go to vercel.com, sign in with GitHub, click **Add New > Project**, and import `grocery-slots`.
-2. Under **Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, using the same values as in `.env.local`. Then click **Deploy**.
+1. Go to vercel.com, sign in with GitHub, click **Add New > Project** and import your fork.
+2. Under **Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with the values from `.env.local`. Then click **Deploy**.
 
 From now on, every push to `main` redeploys the site, and every pull request gets its own preview URL.
 
-## 6. Verify (about 1 minute)
+`.github/workflows/keep-supabase-awake.yml` visits `https://groceryslots.vercel.app`. In your fork, change it to your URL.
 
-- [ ] The page loads at http://localhost:3000 with `pnpm dev`
+## 5. Verify (about 1 minute)
+
 - [ ] The GitHub Actions run for `main` is green
-- [ ] The Supabase `ingredients` table has 145 rows
-- [ ] The Vercel URL loads
+- [ ] The Supabase `ingredients` table has 140 rows
+- [ ] On the Vercel URL, you can create a kitchen and pull the lever
+
+## Updating a live project
+
+Order matters when moving to server-run rounds, because the old app writes to the database directly. Do **not** run `db push` for this: it applies every pending file at once. In the **SQL Editor**:
+
+1. Run `supabase/migrations/20261223120000_server_rounds.sql`. The deployed app keeps working.
+2. Deploy the new app and wait for it to finish.
+3. Run `20261223130000_lock_rounds.sql`, then `20261223140000_retire_duplicate_ingredients.sql`.
+4. Reload any tab opened before the deploy.
+
+If you manage migrations with the CLI, record them afterwards:
+
+```bash
+npx supabase migration repair --status applied 20261223120000 20261223130000 20261223140000
+```
+
+## Database tests
+
+These need Docker, plus `psql` for the second script (`brew install libpq`). They run on a local Supabase, never your project:
+
+```bash
+npx supabase start
+npx supabase db reset                 # all migrations, then the seed
+npx supabase test db                  # rules and cheating attempts (pgTAP)
+bash supabase/tests/concurrency.sh    # both cooks acting at the same moment
+```
 
 ## What's in the repo
 
 | Path | Purpose |
 |---|---|
-| `src/app/page.tsx` | Home page (placeholder reels for now) |
-| `src/lib/supabase/` | Supabase client helpers |
-| `supabase/migrations/` | Database schema, tables and policies |
-| `supabase/seed.sql` | 145 starter ingredients |
-| `.github/workflows/ci.yml` | CI: install, typecheck, lint, build |
-| `docs/` | Project docs, including the implementation plan |
+| `src/app/` | Pages and server actions |
+| `src/components/`, `src/lib/` | The slot machine, the cook-off and their logic |
+| `supabase/migrations/` | Tables, policies and the functions that run a round |
+| `supabase/seed.sql` | 140 ingredients |
+| `supabase/tests/` | Database tests |
+| `.github/workflows/` | CI, and the job that keeps Supabase awake |
+| `docs/` | Implementation plan |

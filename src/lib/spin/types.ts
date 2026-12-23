@@ -50,7 +50,12 @@ export type ReelResult = {
 /** One entry per reel, in REEL_KEYS order: an ingredient id to keep, or null to spin. */
 export type LockedIds = [number | null, number | null, number | null];
 
-export type SpinRequest = { locked: LockedIds };
+/** Per reel, in REEL_KEYS order: ids already shown this round, which a re-spin should not land on. */
+export type AvoidIds = [number[], number[], number[]];
+/** Longest avoid list the server accepts per reel. */
+export const MAX_AVOID = 10;
+
+export type SpinRequest = { locked: LockedIds; avoid?: AvoidIds };
 
 export type SpinResponse =
   | { ok: true; reels: [ReelResult, ReelResult, ReelResult] }
@@ -61,6 +66,8 @@ export type ReelProps = {
   reel: ReelKey;
   /** null before the first spin: show the "?" placeholder. */
   result: ReelResult | null;
+  /** true while the server call is in flight and this reel is not locked: scroll placeholders at once. */
+  waiting: boolean;
   /** true while this reel should be scrolling. */
   spinning: boolean;
   /** How long this reel scrolls before it settles, in ms (staggered per reel). */

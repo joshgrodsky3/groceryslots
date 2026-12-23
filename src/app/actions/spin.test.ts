@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from "vitest";
 import type { Ingredient, ReelResult } from "@/lib/spin/types";
 
 const mocks = vi.hoisted(() => ({
@@ -81,10 +89,14 @@ function setQuery(result: { data: unknown; error: unknown }) {
   mocks.createPublicClient.mockReturnValue({ from: mocks.from });
 }
 
+/** Failures are logged for the server; silenced here so test output stays readable. */
+let logged: MockInstance<typeof console.error>;
+
 const ORIGINAL_FIXTURE = process.env.SPIN_FIXTURE;
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  logged = vi.spyOn(console, "error").mockImplementation(() => {});
   vi.resetModules();
   ({ spin } = await import("@/app/actions/spin"));
   delete process.env.SPIN_FIXTURE;
@@ -110,7 +122,12 @@ describe("spin server action", () => {
       "id, name, category, aisle, difficulty, emoji, price_band",
     );
     expect(mocks.from).toHaveBeenCalledWith("ingredients");
-    expect(mocks.pickReels).toHaveBeenCalledWith(POOL, [1, null, null]);
+    expect(mocks.pickReels).toHaveBeenCalledWith(
+      POOL,
+      [1, null, null],
+      Math.random,
+      [[], [], []],
+    );
   });
 
   it("accepts all-null and mixed locks", async () => {
@@ -146,6 +163,45 @@ describe("spin server action", () => {
     expect(mocks.pickReels).not.toHaveBeenCalled();
   });
 
+  it("passes the avoid lists through to pickReels", async () => {
+    const avoid: [number[], number[], number[]] = [
+      [1, 2],
+      [],
+      Array(10).fill(3),
+    ];
+
+    await spin({ locked: [null, null, null], avoid });
+
+    expect(mocks.pickReels).toHaveBeenCalledWith(
+      POOL,
+      [null, null, null],
+      Math.random,
+      avoid,
+    );
+  });
+
+  it.each([
+    ["not an array", "1"],
+    ["null", null],
+    ["two lists", [[], []]],
+    ["four lists", [[], [], [], []]],
+    ["a list that is not an array", [[], 1, []]],
+    ["a list too long", [Array(11).fill(1), [], []]],
+    ["string id", [["1"], [], []]],
+    ["zero id", [[], [0], []]],
+    ["fractional id", [[], [], [1.5]]],
+    ["a hole", [new Array(1), [], []]],
+    ["unsafe integer id", [[Number.MAX_SAFE_INTEGER + 1], [], []]],
+  ])("rejects an invalid avoid list (%s)", async (_label, avoid) => {
+    const response = await spin({
+      locked: [null, null, null],
+      avoid: avoid as never,
+    });
+
+    expect(response).toEqual({ ok: false, error: "Invalid spin request." });
+    expect(mocks.pickReels).not.toHaveBeenCalled();
+  });
+
   it("returns a friendly error when the query fails", async () => {
     setQuery({ data: null, error: { message: "boom" } });
 
@@ -156,6 +212,18 @@ describe("spin server action", () => {
       error: "Couldn't load ingredients. Try again.",
     });
     expect(mocks.pickReels).not.toHaveBeenCalled();
+  });
+
+  it("logs why the ingredients failed to load, but not a bad request", async () => {
+    await spin({ locked: [] } as never);
+    expect(logged).not.toHaveBeenCalled();
+
+    setQuery({ data: null, error: { code: "42501", message: "denied" } });
+    await spin({ locked: [null, null, null] });
+    expect(logged).toHaveBeenCalledWith(
+      "[ingredients] load failed:",
+      "42501 denied",
+    );
   });
 
   it("returns a friendly error when the query returns no rows", async () => {
@@ -205,6 +273,8 @@ describe("spin server action", () => {
     expect(mocks.pickReels).toHaveBeenCalledWith(
       [expect.objectContaining({ id: 900, name: "Fixture Carrot" })],
       [null, null, null],
+      Math.random,
+      [[], [], []],
     );
   });
 
@@ -235,7 +305,12 @@ describe("spin server action", () => {
       expect(second.ok).toBe(true);
       expect(mocks.createPublicClient).toHaveBeenCalledTimes(1);
       expect(mocks.pickReels).toHaveBeenCalledTimes(2);
-      expect(mocks.pickReels).toHaveBeenLastCalledWith(POOL, [1, null, null]);
+      expect(mocks.pickReels).toHaveBeenLastCalledWith(
+        POOL,
+        [1, null, null],
+        Math.random,
+        [[], [], []],
+      );
     });
 
     it("loads again after the TTL expires", async () => {
@@ -282,11 +357,12 @@ describe("spin server action", () => {
       await spin({ locked: [null, null, null] });
 
       expect(mocks.createPublicClient).toHaveBeenCalledTimes(1);
-      expect(mocks.pickReels).toHaveBeenLastCalledWith(POOL, [
-        null,
-        null,
-        null,
-      ]);
+      expect(mocks.pickReels).toHaveBeenLastCalledWith(
+        POOL,
+        [null, null, null],
+        Math.random,
+        [[], [], []],
+      );
     });
   });
 });

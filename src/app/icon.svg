@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="32" height="32">
+  <!-- Drawn on a 16px grid: keep edges on whole units so the tab icon stays sharp. -->
+  <rect x=".5" y="1.5" width="12" height="14" rx="2" fill="#d8a532" stroke="#6e4a0b"/>
+  <path fill="#fff8d6" d="M2 3h9v1H2z"/>
+  <!-- three reel windows -->
+  <path fill="#2e1c00" d="M1 5h11v7H1z"/>
+  <path fill="#fffcef" d="M1 6h3v5H1zM5 6h3v5H5zM9 6h3v5H9z"/>
+  <path fill="#d20f20" d="M2 7h1v3H2zM6 7h1v3H6zM10 7h1v3h-1z"/>
+  <path fill="#6e4a0b" d="M3 13h7v1H3z"/>
+  <!-- lever -->
+  <path fill="#d8a532" d="M13 10h1V5h1v7h-2z"/>
+  <circle cx="14" cy="3.500" r="2" fill="#d20f20"/>
+</svg>
