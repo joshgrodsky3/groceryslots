@@ -95,7 +95,7 @@ export type Feedback = {
   /** Reels turning: a tick for each symbol, until the ticks end or stopRoll. */
   roll: (ticks: Ticks) => void;
   stopRoll: () => void;
-  /** A reel landed; index 0-2 raises the pitch. */
+  /** A reel landed; each one of index 0-2 is a little deeper. */
   land: (reelIndex: number) => void;
   /** All three reels landed. */
   done: () => void;
