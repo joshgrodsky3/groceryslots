@@ -43,19 +43,19 @@ type AudioGlobals = {
 
 /** Peak gain per blip. Each sound is one or two blips, so the total stays under 0.15. */
 const PULL_PEAK = 0.13;
-const NOTCH_PEAK = 0.05;
+const NOTCH_PEAK = 0.08;
 /** Quiet, because dozens of these overlap while three reels turn. */
-const TICK_PEAK = 0.035;
-const LAND_PEAK = 0.08;
+const TICK_PEAK = 0.045;
+const LAND_PEAK = 0.14;
 const DONE_PEAK = 0.1;
 
 /** Pitch of the first land sound; each reel index adds LAND_STEP_HZ. */
-const LAND_BASE_HZ = 520;
-const LAND_STEP_HZ = 130;
+const LAND_BASE_HZ = 440;
+const LAND_STEP_HZ = 90;
 
 /** Pitch of a passing symbol; each reel is a little higher than the last. */
-const TICK_BASE_HZ = 1250;
-const TICK_STEP_HZ = 170;
+const TICK_BASE_HZ = 800;
+const TICK_STEP_HZ = 80;
 /** Ticks are queued this far ahead, topped up more often than they run out. */
 const TICK_AHEAD_S = 0.12;
 const TICK_CHECK_MS = 50;
@@ -211,11 +211,11 @@ export function createFeedback(): Feedback {
         // A click and a clunk. Phone speakers lose anything much under 300 Hz.
         playTone(audio, {
           at: 0,
-          fromHz: 1100,
-          toHz: 420,
+          fromHz: 700,
+          toHz: 380,
           duration: 0.06,
           peak: NOTCH_PEAK,
-          wave: "square",
+          wave: "triangle",
         });
         playTone(audio, {
           at: 0.06,
@@ -232,11 +232,11 @@ export function createFeedback(): Feedback {
       ifPlaying((audio) => {
         playTone(audio, {
           at: 0,
-          fromHz: 900,
-          toHz: 600,
+          fromHz: 600,
+          toHz: 420,
           duration: 0.03,
           peak: NOTCH_PEAK,
-          wave: "square",
+          wave: "triangle",
         });
       });
     },
@@ -286,9 +286,9 @@ export function createFeedback(): Feedback {
           at: 0,
           fromHz: hz,
           toHz: hz,
-          duration: 0.06,
+          duration: 0.09,
           peak: LAND_PEAK,
-          wave: "square",
+          wave: "triangle",
         });
       });
     },
@@ -298,16 +298,16 @@ export function createFeedback(): Feedback {
       sound((audio) => {
         playTone(audio, {
           at: 0,
-          fromHz: 1046.5,
-          toHz: 1046.5,
+          fromHz: 784,
+          toHz: 784,
           duration: 0.12,
           peak: DONE_PEAK,
           wave: "sine",
         });
         playTone(audio, {
           at: 0.12,
-          fromHz: 1318.5,
-          toHz: 1318.5,
+          fromHz: 988,
+          toHz: 988,
           duration: 0.2,
           peak: DONE_PEAK,
           wave: "sine",

@@ -251,6 +251,8 @@ describe("sound", () => {
       feedback.land(9);
       feedback.land(-4);
       feedback.land(Number.NaN);
+      feedback.land(2);
+      feedback.land(0);
     }).not.toThrow();
 
     const [context] = instances;
@@ -258,8 +260,9 @@ describe("sound", () => {
       throw new Error("expected an AudioContext");
     }
     // land(9) clamps to index 2, land(-4) and land(NaN) clamp to index 0.
-    expect(startFrequency(context, 0)).toBe(startFrequency(context, 1) + 260);
-    expect(startFrequency(context, 1)).toBe(startFrequency(context, 2));
+    expect(startFrequency(context, 0)).toBe(startFrequency(context, 3));
+    expect(startFrequency(context, 1)).toBe(startFrequency(context, 4));
+    expect(startFrequency(context, 2)).toBe(startFrequency(context, 4));
   });
 
   it("resumes a suspended context", () => {
