@@ -1,37 +1,31 @@
+import { drawSound, type SoundName } from "@/lib/spin/sounds";
 import type { Feedback } from "@/lib/spin/types";
 
 /** localStorage key holding the mute flag: "1" muted, "0" unmuted. */
 export const MUTED_STORAGE_KEY = "grocery-slots:muted";
 
 /** Narrow shapes for the parts of the Web Audio API this module uses. */
-type AudioParamLike = {
-  setValueAtTime: (value: number, time: number) => void;
-  linearRampToValueAtTime: (value: number, time: number) => void;
-  exponentialRampToValueAtTime: (value: number, time: number) => void;
-};
-
 type AudioNodeLike = {
   connect: (destination: AudioNodeLike) => void;
 };
 
-type OscillatorLike = AudioNodeLike & {
-  type: string;
-  frequency: AudioParamLike;
-  start: (when: number) => void;
-  stop: (when: number) => void;
-};
+type BufferLike = { getChannelData: (channel: number) => Float32Array };
 
-type GainNodeLike = AudioNodeLike & {
-  gain: AudioParamLike;
+type SourceLike = AudioNodeLike & {
+  buffer: BufferLike | null;
+  playbackRate: { value: number };
+  start: (when: number) => void;
 };
 
 type AudioContextLike = {
   state: string;
   currentTime: number;
+  sampleRate: number;
   destination: AudioNodeLike;
   resume: () => Promise<void>;
-  createOscillator: () => OscillatorLike;
-  createGain: () => GainNodeLike;
+  createBuffer: (channels: number, length: number, rate: number) => BufferLike;
+  createBufferSource: () => SourceLike;
+  createGain: () => AudioNodeLike & { gain: { value: number } };
 };
 
 type AudioContextConstructor = new () => AudioContextLike;
@@ -41,14 +35,23 @@ type AudioGlobals = {
   webkitAudioContext?: AudioContextConstructor;
 };
 
-/** Peak gain per blip. Each sound is one or two blips, so the total stays under 0.15. */
-const PULL_PEAK = 0.12;
-const LAND_PEAK = 0.08;
-const DONE_PEAK = 0.1;
+/** Loudness of each sound. Ticks are quiet, because dozens overlap while three reels turn. */
+const LEVEL: Record<SoundName, number> = {
+  notch: 0.16,
+  pull: 0.55,
+  tick: 0.08,
+  land: 0.5,
+  bell: 0.08,
+};
+/** Each reel stops a little deeper than the last, so the final one lands hardest. */
+const LAND_SPEEDS = [1.08, 1, 0.9];
+/** The reels are not quite identical, and neither are two ticks in a row. */
+const TICK_SPEEDS = [1, 0.93, 1.07];
+const TICK_WOBBLE = [0, 0.04, -0.03, 0.02, -0.05];
 
-/** Pitch of the first land sound; each reel index adds LAND_STEP_HZ. */
-const LAND_BASE_HZ = 520;
-const LAND_STEP_HZ = 130;
+/** Ticks are queued this far ahead, topped up more often than they run out. */
+const TICK_AHEAD_S = 0.12;
+const TICK_CHECK_MS = 50;
 
 const VIBRATE_PULL_MS = 20;
 const VIBRATE_LAND_MS = 12;
@@ -76,37 +79,29 @@ function writeStoredMuted(muted: boolean): void {
   }
 }
 
-/** Plays one synthesized blip: a pitch sweep with a short envelope. */
-function playTone(
-  context: AudioContextLike,
-  options: {
-    at: number;
-    fromHz: number;
-    toHz: number;
-    duration: number;
-    peak: number;
-    wave: string;
-  },
+/** Plays a sound `at` seconds from now. Above 1, `speed` is higher and shorter. */
+function playSound(
+  audio: AudioContextLike,
+  buffers: Map<SoundName, BufferLike>,
+  name: SoundName,
+  at = 0,
+  speed = 1,
 ): void {
-  const { at, fromHz, toHz, duration, peak, wave } = options;
-  const start = context.currentTime + at;
-  const end = start + duration;
-
-  const oscillator = context.createOscillator();
-  const gain = context.createGain();
-
-  oscillator.type = wave;
-  oscillator.frequency.setValueAtTime(fromHz, start);
-  oscillator.frequency.exponentialRampToValueAtTime(toHz, end);
-
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.linearRampToValueAtTime(peak, start + 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, end);
-
-  oscillator.connect(gain);
-  gain.connect(context.destination);
-  oscillator.start(start);
-  oscillator.stop(end + 0.02);
+  let buffer = buffers.get(name);
+  if (!buffer) {
+    const samples = drawSound(name, audio.sampleRate);
+    buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
+    buffer.getChannelData(0).set(samples);
+    buffers.set(name, buffer);
+  }
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = speed;
+  const gain = audio.createGain();
+  gain.gain.value = LEVEL[name];
+  source.connect(gain);
+  gain.connect(audio.destination);
+  source.start(audio.currentTime + at);
 }
 
 /**
@@ -117,6 +112,8 @@ function playTone(
 export function createFeedback(): Feedback {
   let muted = false;
   let context: AudioContextLike | null = null;
+  /** Worked out on first use, then replayed. */
+  const buffers = new Map<SoundName, BufferLike>();
 
   // Read every time: the sound switch lives in another component.
   const isMuted = (): boolean => readStoredMuted() ?? muted;
@@ -124,7 +121,8 @@ export function createFeedback(): Feedback {
   /** Creates the AudioContext on first use (inside a user gesture) and resumes it if suspended. */
   const getContext = (): AudioContextLike | null => {
     if (context !== null) {
-      if (context.state === "suspended") {
+      // Also "interrupted", where iOS leaves it after a call or a switch of app.
+      if (context.state !== "running") {
         context.resume().catch(() => {
           // Autoplay policy refused: stay silent.
         });
@@ -163,6 +161,20 @@ export function createFeedback(): Feedback {
     }
   };
 
+  /**
+   * For sounds outside a tap: only when audio is already running. Otherwise a
+   * phone that has not been touched yet would save them up and play them late.
+   */
+  const ifPlaying = (play: (audio: AudioContextLike) => void): void => {
+    if (context?.state === "running") sound(play);
+  };
+
+  let rollTimer: ReturnType<typeof setInterval> | undefined;
+  const stopRoll = (): void => {
+    clearInterval(rollTimer);
+    rollTimer = undefined;
+  };
+
   const vibrate = (pattern: number | number[]): void => {
     if (isMuted()) {
       return;
@@ -182,56 +194,55 @@ export function createFeedback(): Feedback {
   return {
     pull: () => {
       vibrate(VIBRATE_PULL_MS);
-      sound((audio) => {
-        playTone(audio, {
-          at: 0,
-          fromHz: 160,
-          toHz: 70,
-          duration: 0.14,
-          peak: PULL_PEAK,
-          wave: "triangle",
-        });
-      });
+      sound((audio) => playSound(audio, buffers, "pull"));
     },
+
+    notch: () => {
+      ifPlaying((audio) => playSound(audio, buffers, "notch"));
+    },
+
+    roll: (ticks) => {
+      stopRoll();
+      const began = Date.now();
+      let n = 0;
+      const topUp = () => {
+        const elapsed = (Date.now() - began) / 1000;
+        let tick = ticks(n);
+        while (tick && tick.at < elapsed + TICK_AHEAD_S) {
+          const { at, reel } = tick;
+          // A phone that was asleep skips what it missed.
+          if (at >= elapsed) {
+            const speed =
+              TICK_SPEEDS[reel] + TICK_WOBBLE[n % TICK_WOBBLE.length];
+            ifPlaying((audio) =>
+              playSound(audio, buffers, "tick", at - elapsed, speed),
+            );
+          }
+          n += 1;
+          tick = ticks(n);
+        }
+        if (!tick) stopRoll();
+      };
+      rollTimer = setInterval(topUp, TICK_CHECK_MS);
+      topUp();
+    },
+
+    stopRoll,
 
     land: (reelIndex: number) => {
       const index = Number.isFinite(reelIndex)
         ? Math.min(Math.max(Math.trunc(reelIndex), 0), 2)
         : 0;
-      const hz = LAND_BASE_HZ + index * LAND_STEP_HZ;
       vibrate(VIBRATE_LAND_MS);
-      sound((audio) => {
-        playTone(audio, {
-          at: 0,
-          fromHz: hz,
-          toHz: hz,
-          duration: 0.06,
-          peak: LAND_PEAK,
-          wave: "square",
-        });
-      });
+      sound((audio) =>
+        playSound(audio, buffers, "land", 0, LAND_SPEEDS[index]),
+      );
     },
 
     done: () => {
       vibrate(VIBRATE_DONE_PATTERN);
-      sound((audio) => {
-        playTone(audio, {
-          at: 0,
-          fromHz: 1046.5,
-          toHz: 1046.5,
-          duration: 0.12,
-          peak: DONE_PEAK,
-          wave: "sine",
-        });
-        playTone(audio, {
-          at: 0.12,
-          fromHz: 1318.5,
-          toHz: 1318.5,
-          duration: 0.2,
-          peak: DONE_PEAK,
-          wave: "sine",
-        });
-      });
+      // Just after the last reel's clunk, so the two don't blur.
+      sound((audio) => playSound(audio, buffers, "bell", 0.12));
     },
 
     isMuted,

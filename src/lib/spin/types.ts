@@ -3,6 +3,8 @@
  * from here, so the server action, the reels and the tests agree on shapes.
  */
 
+import type { Ticks } from "@/lib/spin/roll";
+
 export type Category = "produce" | "protein" | "pantry" | "wildcard";
 export type PriceBand = "cheap" | "mid" | "splurge";
 
@@ -88,7 +90,12 @@ export type ReelProps = {
 export type Feedback = {
   /** Lever pulled. */
   pull: () => void;
-  /** A reel landed; index 0-2 raises the pitch. */
+  /** The lever passes a notch on its way down. */
+  notch: () => void;
+  /** Reels turning: a tick for each symbol, until the ticks end or stopRoll. */
+  roll: (ticks: Ticks) => void;
+  stopRoll: () => void;
+  /** A reel landed; each one of index 0-2 is a little deeper. */
   land: (reelIndex: number) => void;
   /** All three reels landed. */
   done: () => void;

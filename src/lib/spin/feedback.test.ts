@@ -1,69 +1,54 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFeedback, MUTED_STORAGE_KEY } from "@/lib/spin/feedback";
 
-type ParamCall = { method: string; value: number };
-
-type FakeOscillator = {
-  type: string;
-  frequency: {
-    calls: ParamCall[];
-    setValueAtTime: (value: number, time: number) => void;
-  };
+type FakeSource = {
+  buffer: { length: number } | null;
+  playbackRate: { value: number };
   connect: (node: unknown) => void;
   start: (when: number) => void;
-  stop: (when: number) => void;
 };
 
 type FakeAudioContext = {
   state: string;
-  currentTime: number;
-  destination: object;
   resume: ReturnType<typeof vi.fn>;
-  oscillators: FakeOscillator[];
-  createOscillator: () => FakeOscillator;
-  createGain: () => object;
+  /** Every sound played, in order. */
+  sources: FakeSource[];
 };
 
-/** Builds a fake AudioContext class that records every oscillator it creates. */
+/** Builds a fake AudioContext class that records every sound it plays. */
 function makeFakeAudioContextClass(initialState = "running") {
   const instances: FakeAudioContext[] = [];
 
   class FakeAudioContextImpl {
     state = initialState;
     currentTime = 0;
+    sampleRate = 8000;
     destination = {};
     resume = vi.fn(() => Promise.resolve());
-    oscillators: FakeOscillator[] = [];
+    sources: FakeSource[] = [];
 
     constructor() {
-      instances.push(this as unknown as FakeAudioContext);
+      instances.push(this);
     }
 
-    createOscillator(): FakeOscillator {
-      const calls: ParamCall[] = [];
-      const oscillator: FakeOscillator = {
-        type: "sine",
-        frequency: {
-          calls,
-          setValueAtTime: (value: number) => {
-            calls.push({ method: "setValueAtTime", value });
-          },
-        },
+    createBuffer(_channels: number, length: number) {
+      const samples = new Float32Array(length);
+      return { length, getChannelData: () => samples };
+    }
+
+    createBufferSource(): FakeSource {
+      const source: FakeSource = {
+        buffer: null,
+        playbackRate: { value: 1 },
         connect: () => {},
         start: () => {},
-        stop: () => {},
       };
-      this.oscillators.push(oscillator);
-      return oscillator;
+      this.sources.push(source);
+      return source;
     }
 
     createGain() {
-      const param = {
-        setValueAtTime: () => {},
-        linearRampToValueAtTime: () => {},
-        exponentialRampToValueAtTime: () => {},
-      };
-      return { gain: param, connect: () => {} };
+      return { gain: { value: 1 }, connect: () => {} };
     }
   }
 
@@ -85,14 +70,13 @@ function makeStorage() {
   };
 }
 
-/** The first frequency set on the nth oscillator created by a context. */
-function startFrequency(context: FakeAudioContext, nth: number): number {
-  const oscillator = context.oscillators[nth];
-  const first = oscillator?.frequency.calls[0];
-  if (first === undefined) {
-    throw new Error(`No oscillator ${nth} with a frequency`);
+/** How fast the nth sound was played: lower is deeper. */
+function speed(context: FakeAudioContext, nth: number): number {
+  const source = context.sources[nth];
+  if (source === undefined) {
+    throw new Error(`No sound ${nth}`);
   }
-  return first.value;
+  return source.playbackRate.value;
 }
 
 afterEach(() => {
@@ -222,7 +206,7 @@ describe("sound", () => {
     expect(instances).toHaveLength(1);
   });
 
-  it("raises the land pitch with the reel index", () => {
+  it("lands each reel deeper than the last", () => {
     const { Constructor, instances } = makeFakeAudioContextClass();
     vi.stubGlobal("AudioContext", Constructor);
     const feedback = createFeedback();
@@ -235,11 +219,8 @@ describe("sound", () => {
     if (context === undefined) {
       throw new Error("expected an AudioContext");
     }
-    const low = startFrequency(context, 0);
-    const mid = startFrequency(context, 1);
-    const high = startFrequency(context, 2);
-    expect(low).toBeLessThan(mid);
-    expect(mid).toBeLessThan(high);
+    expect(speed(context, 1)).toBeLessThan(speed(context, 0));
+    expect(speed(context, 2)).toBeLessThan(speed(context, 1));
   });
 
   it("clamps an out-of-range land index instead of failing", () => {
@@ -251,6 +232,8 @@ describe("sound", () => {
       feedback.land(9);
       feedback.land(-4);
       feedback.land(Number.NaN);
+      feedback.land(2);
+      feedback.land(0);
     }).not.toThrow();
 
     const [context] = instances;
@@ -258,8 +241,9 @@ describe("sound", () => {
       throw new Error("expected an AudioContext");
     }
     // land(9) clamps to index 2, land(-4) and land(NaN) clamp to index 0.
-    expect(startFrequency(context, 0)).toBe(startFrequency(context, 1) + 260);
-    expect(startFrequency(context, 1)).toBe(startFrequency(context, 2));
+    expect(speed(context, 0)).toBe(speed(context, 3));
+    expect(speed(context, 1)).toBe(speed(context, 4));
+    expect(speed(context, 2)).toBe(speed(context, 4));
   });
 
   it("resumes a suspended context", () => {
@@ -296,5 +280,68 @@ describe("sound", () => {
       feedback.pull();
       feedback.done();
     }).not.toThrow();
+  });
+});
+
+describe("rolling", () => {
+  /** Ten ticks, a tenth of a second apart. */
+  const ticks = (n: number) =>
+    n < 10 ? { at: n / 10, reel: n % 3 } : undefined;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stays silent until a tap has started the audio", () => {
+    vi.useFakeTimers();
+    const { Constructor, instances } = makeFakeAudioContextClass();
+    vi.stubGlobal("AudioContext", Constructor);
+    const feedback = createFeedback();
+    feedback.notch();
+    feedback.roll(ticks);
+    vi.advanceTimersByTime(2000);
+    expect(instances).toHaveLength(0);
+  });
+
+  it("plays each tick once, then stops by itself", () => {
+    vi.useFakeTimers();
+    const { Constructor, instances } = makeFakeAudioContextClass();
+    vi.stubGlobal("AudioContext", Constructor);
+    const feedback = createFeedback();
+    feedback.pull();
+    const before = instances[0].sources.length;
+    feedback.roll(ticks);
+    vi.advanceTimersByTime(5000);
+    expect(instances[0].sources.length - before).toBe(10);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops at once when told to, and when muted", () => {
+    vi.useFakeTimers();
+    const { Constructor, instances } = makeFakeAudioContextClass();
+    vi.stubGlobal("AudioContext", Constructor);
+    vi.stubGlobal("localStorage", makeStorage());
+    const feedback = createFeedback();
+    feedback.pull();
+    feedback.roll(ticks);
+    vi.advanceTimersByTime(300);
+    feedback.stopRoll();
+    const stopped = instances[0].sources.length;
+    vi.advanceTimersByTime(2000);
+    expect(instances[0].sources.length).toBe(stopped);
+
+    feedback.setMuted(true);
+    feedback.roll(ticks);
+    vi.advanceTimersByTime(2000);
+    expect(instances[0].sources.length).toBe(stopped);
+  });
+
+  it("wakes audio that iOS interrupted", () => {
+    const { Constructor, instances } = makeFakeAudioContextClass("interrupted");
+    vi.stubGlobal("AudioContext", Constructor);
+    const feedback = createFeedback();
+    feedback.pull();
+    feedback.pull();
+    expect(instances[0].resume).toHaveBeenCalled();
   });
 });

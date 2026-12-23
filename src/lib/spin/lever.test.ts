@@ -5,6 +5,8 @@ import {
   isArmed,
   LEVER,
   leverPose,
+  NOTCHES,
+  notchAt,
   PULL_THRESHOLD,
   releaseOutcome,
   TAP_SLOP_PX,
@@ -81,5 +83,14 @@ describe("leverPose", () => {
       expect(ballY + radius).toBeLessThanOrEqual(LEVER.height);
       expect(LEVER.ballX + radius).toBeLessThanOrEqual(LEVER.width);
     }
+  });
+});
+
+describe("notchAt", () => {
+  it("counts up to the point where letting go pulls, then stops", () => {
+    expect(notchAt(0)).toBe(0);
+    expect(notchAt(PULL_THRESHOLD - 0.01)).toBe(NOTCHES - 1);
+    expect(notchAt(PULL_THRESHOLD)).toBe(NOTCHES);
+    expect(notchAt(1)).toBe(NOTCHES);
   });
 });
